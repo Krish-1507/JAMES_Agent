@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import suppress
-
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QCheckBox,
@@ -12,6 +10,7 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -243,12 +242,21 @@ class SetupWizard(QDialog):
     def _finish(self) -> None:
         self._collect()
         setup_guide.apply(self._answers)
-        with suppress(Exception):
+        key_error = ""
+        try:
             save_api_key(self._answers.get("provider", ""), self.key_edit.text())
+        except Exception as exc:
+            key_error = str(exc)
         for step in STEPS:
             setup_guide.complete(step["id"])
         if self.companion:
             self.companion.apply_permissions()
+        if key_error:
+            QMessageBox.warning(
+                self,
+                "API key not saved",
+                f"{key_error}\n\nYou can add or fix the key later in Settings.",
+            )
         self.finished_setup.emit()
         self.accept()
 

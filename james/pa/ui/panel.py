@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt5.QtGui import QFont
+from PyQt5.QtCore import Qt, QThread, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices, QFont
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -66,6 +66,7 @@ class PanelWindow(QWidget):
     talk_requested = pyqtSignal()
     quit_requested = pyqtSignal()
     open_list_requested = pyqtSignal()
+    settings_saved = pyqtSignal()
 
     def __init__(self, companion):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool)
@@ -772,7 +773,7 @@ class PanelWindow(QWidget):
         form.addRow("Trouble", holder)
 
         data_btn = QPushButton("Open data folder")
-        data_btn.clicked.connect(lambda: __import__("os").startfile(str(pa_home())))
+        data_btn.clicked.connect(self._open_data_folder)
         form.addRow("", data_btn)
 
         scroll.setWidget(inner)
@@ -822,6 +823,10 @@ class PanelWindow(QWidget):
     def _provider_changed(self) -> None:
         self._fill_models()
 
+    def _open_data_folder(self) -> None:
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(pa_home()))):
+            self._toast("Could not open the data folder.")
+
     def _save_settings(self) -> None:
         update(
             look=self.look_combo.currentData(),
@@ -836,14 +841,19 @@ class PanelWindow(QWidget):
             morning_brief=self.morning_check.isChecked(),
             focus_minutes=int(self.focus_spin.value()),
         )
+        error = ""
         try:
             choose_main_model(self.provider_combo.currentData(), self.model_combo.currentText())
             save_api_key(self.provider_combo.currentData(), self.key_edit.text())
             self.key_edit.clear()
         except Exception as exc:
-            self._toast(str(exc))
+            error = str(exc)
         self.companion.apply_permissions()
-        self._toast("Saved.")
+        self.settings_saved.emit()
+        if error:
+            self._toast(f"Settings saved, but key/model failed: {error}")
+        else:
+            self._toast("Saved.")
         self._refresh_home()
 
     def _check_updates(self) -> None:

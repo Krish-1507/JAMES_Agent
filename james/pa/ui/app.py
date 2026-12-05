@@ -76,6 +76,7 @@ class CompanionApp:
 
         self.pet = PetWindow(get_look(self.cfg.look), self.cfg.size)
         self.panel = PanelWindow(self.companion)
+        self.panel.settings_saved.connect(self._apply_settings)
         self.overlay = DrawOverlay()
         self.cards = CardHost()
         self.list_window = ListWindow()
@@ -200,7 +201,7 @@ class CompanionApp:
         self.pet.set_state("listening")
         self.panel.set_status("listening")
         self.capsule.set_text("Listening...") if self.cfg.notch_mode else None
-        voice.listen_async(callback=lambda text: self.bridge.event.emit("voice_text", {"text": text}))
+        voice.listen_async()
 
     def _on_voice_text(self, text: str) -> None:
         self.pet.set_state("idle")
@@ -287,8 +288,6 @@ class CompanionApp:
                 bits.append("a lesson")
             if bits:
                 self.pet.say("I learned " + ", ".join(bits) + ".", 5)
-        elif kind == "voice_text":
-            self._on_voice_text(data.get("text", ""))
         elif kind == "wake":
             self.panel.show()
             self.start_talk()
@@ -410,13 +409,16 @@ class CompanionApp:
         self._wizard.exec_()
 
     def _after_setup(self) -> None:
+        self._apply_settings()
+        self.panel.refresh_all()
+        self.pet.say(f"Hello, {self.cfg.user_name}. I'm {self.cfg.companion_name}.", 6)
+        self._morning_brief()
+
+    def _apply_settings(self) -> None:
         self.cfg = load_settings()
         self.pet.set_look(get_look(self.cfg.look))
         self.pet.set_size(self.cfg.size)
         self.tray.update_look()
-        self.panel.refresh_all()
-        self.pet.say(f"Hello, {self.cfg.user_name}. I'm {self.cfg.companion_name}.", 6)
-        self._morning_brief()
 
     def _morning_brief(self) -> None:
         if not self.cfg.morning_brief:

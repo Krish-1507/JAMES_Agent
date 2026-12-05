@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -202,3 +203,100 @@ def test_all_eight_looks_resolve_and_orb_is_default() -> None:
     assert looks.find_look_by_name("orb").id == "jarvis"
     for look in looks.LOOKS:
         assert looks.get_look(look.id) is look
+
+
+# --- ui regressions --------------------------------------------------------
+def test_open_data_folder_uses_desktop_services(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from james.pa.ui import panel as panel_mod
+
+    folder = tmp_path / "PA"
+    opened: list[str] = []
+    monkeypatch.setattr(panel_mod, "pa_home", lambda: folder)
+    monkeypatch.setattr(
+        panel_mod,
+        "QDesktopServices",
+        SimpleNamespace(openUrl=lambda url: opened.append(url.toLocalFile()) or True),
+    )
+    fake = SimpleNamespace(_toast=lambda message: opened.append(message))
+    panel_mod.PanelWindow._open_data_folder(fake)
+    assert Path(opened[0]) == folder
+
+
+def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from james.pa.ui import panel as panel_mod
+
+    calls: list[tuple] = []
+    monkeypatch.setattr(panel_mod, "update", lambda **kwargs: calls.append(("update", kwargs)))
+    monkeypatch.setattr(panel_mod, "choose_main_model", lambda *args: calls.append(("model", args)))
+
+    def fail(*args):
+        raise ValueError("read-only env")
+
+    monkeypatch.setattr(panel_mod, "save_api_key", fail)
+    fake = SimpleNamespace(
+        look_combo=SimpleNamespace(currentData=lambda: "jarvis"),
+        size_combo=SimpleNamespace(currentData=lambda: "default"),
+        user_edit=SimpleNamespace(text=lambda: "Krish"),
+        name_edit=SimpleNamespace(text=lambda: "PA"),
+        voice_check=SimpleNamespace(isChecked=lambda: True),
+        speak_check=SimpleNamespace(isChecked=lambda: True),
+        actions_check=SimpleNamespace(isChecked=lambda: False),
+        app_check=SimpleNamespace(isChecked=lambda: False),
+        learn_check=SimpleNamespace(isChecked=lambda: True),
+        morning_check=SimpleNamespace(isChecked=lambda: True),
+        focus_spin=SimpleNamespace(value=lambda: 25),
+        provider_combo=SimpleNamespace(currentData=lambda: "openai"),
+        model_combo=SimpleNamespace(currentText=lambda: "gpt-test"),
+        key_edit=SimpleNamespace(text=lambda: "sk-test", clear=lambda: calls.append(("clear",))),
+        companion=SimpleNamespace(apply_permissions=lambda: calls.append(("permissions",))),
+        settings_saved=SimpleNamespace(emit=lambda: calls.append(("saved",))),
+        _toast=lambda message: calls.append(("toast", message)),
+        _refresh_home=lambda: calls.append(("refresh",)),
+    )
+    panel_mod.PanelWindow._save_settings(fake)
+    assert ("saved",) in calls
+    assert ("clear",) not in calls
+    toasts = [call[1] for call in calls if call[0] == "toast"]
+    assert len(toasts) == 1 and "read-only env" in toasts[0]
+
+
+def test_voice_transcripts_are_handled_once() -> None:
+    from james.pa.ui.app import CompanionApp
+
+    seen: list[str] = []
+    fake = SimpleNamespace(_on_voice_text=lambda text: seen.append(text))
+    CompanionApp._on_event(fake, "voice_text", {"text": "hello"})
+    CompanionApp._on_event(fake, "transcript", {"text": "hello"})
+    assert seen == ["hello"]
+
+
+def test_setup_warns_when_key_cannot_be_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    from james.pa.ui import setup as setup_mod
+
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        setup_mod,
+        "save_api_key",
+        lambda *args: (_ for _ in ()).throw(ValueError("env is read-only")),
+    )
+    monkeypatch.setattr(setup_mod.setup_guide, "apply", lambda answers: calls.append(("apply", answers)))
+    monkeypatch.setattr(setup_mod.setup_guide, "complete", lambda step: calls.append(("complete", step)))
+    monkeypatch.setattr(
+        setup_mod,
+        "QMessageBox",
+        SimpleNamespace(warning=lambda *args: calls.append(("warning", args[2]))),
+    )
+    fake = SimpleNamespace(
+        _collect=lambda: calls.append(("collect",)),
+        _answers={"provider": "openai"},
+        key_edit=SimpleNamespace(text=lambda: "sk-test"),
+        companion=None,
+        finished_setup=SimpleNamespace(emit=lambda: calls.append(("finished",))),
+        accept=lambda: calls.append(("accept",)),
+    )
+    setup_mod.SetupWizard._finish(fake)
+    warnings = [call[1] for call in calls if call[0] == "warning"]
+    assert len(warnings) == 1 and "env is read-only" in warnings[0]
+    assert calls[-2:] == [("finished",), ("accept",)]
