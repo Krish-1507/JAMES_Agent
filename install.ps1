@@ -177,8 +177,9 @@ $hasKey = Select-String -Path .env -Pattern '^[A-Z0-9_]+_API_KEY=.+' -Quiet -Err
 if (-not $hasKey) {
     Write-Host ""
     Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "  One-time setup - paste an API key and press Enter." -ForegroundColor Cyan
-    Write-Host "  JAMES detects the provider from the key format." -ForegroundColor Cyan
+    Write-Host "  One-time setup window will open." -ForegroundColor Cyan
+    Write-Host "  Pick a look (the orb is default), choose your provider and" -ForegroundColor Cyan
+    Write-Host "  model, then paste your API key. Press Finish when done." -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
     & $venvPy -m james --setup
 }

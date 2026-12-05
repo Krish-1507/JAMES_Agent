@@ -8,11 +8,14 @@ JAMES is an alpha-stage, desktop-first LLM assistant. It is designed for experim
 
 ## Start safely
 
-1. Install the project and copy `.env.example` to `.env`.
-2. Keep `JAMES_MODE=standard` and `CONFIRM_DANGEROUS_ACTIONS=true`.
-3. Run `james --check`, then `james doctor`.
-4. Start with `james` to open the desktop companion, and only enable tools you
-   need.
+1. Run the one-command installer from the
+   [README](https://github.com/Krish-1507/JAMES_Agent#install). It creates the
+   virtualenv, installs dependencies, and opens PA's setup window.
+2. In setup, pick a look (the orb is default), choose provider and model, and
+   paste your API key.
+3. Keep `JAMES_MODE=standard` and `CONFIRM_DANGEROUS_ACTIONS=true`.
+4. Run `james --check` and `james doctor`, then start `james` and only enable
+   the tools you need.
 
 The repository [README](https://github.com/Krish-1507/JAMES_Agent#readme) contains installation, provider, configuration, and roadmap guidance.
 

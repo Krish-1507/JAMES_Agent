@@ -1,6 +1,6 @@
 """Memory & reminders.
 
-Two kinds of memory live here, matching Roamies:
+Two kinds of memory live here, matching PA:
 
 * **commitments** — things the user said they'd do (with an optional due time),
   and plain **reminders** that are done once they fire. Both can repeat
@@ -8,9 +8,9 @@ Two kinds of memory live here, matching Roamies:
 * **facts** — lasting things about the user worth knowing in every future
   conversation.
 
-The store is a single JSON file under the Roamies data folder, written
+The store is a single JSON file under the PA data folder, written
 atomically. JAMES's long-term semantic memory (``memory.jsonl``) is kept too;
-this adds the commitment/reminder/fact model Roamies needs.
+this adds the commitment/reminder/fact model PA needs.
 """
 
 from __future__ import annotations

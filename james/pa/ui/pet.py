@@ -36,7 +36,7 @@ class PetWindow(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.setWindowTitle("JAMES companion")
+        self.setWindowTitle("PA")
         self.look = look
         self.scale = _SIZES.get(size, 1.0)
         self.state = "idle"  # idle | listening | thinking | speaking

@@ -64,7 +64,7 @@ class FocusTimer:
             self._ends_at = time.time() + minutes * 60
             self._last_nudge = 0.0
             self._stop = threading.Event()
-            self._thread = threading.Thread(target=self._run, args=(self._stop,), daemon=True, name="roamies-focus")
+            self._thread = threading.Thread(target=self._run, args=(self._stop,), daemon=True, name="pa-focus")
             self._thread.start()
         self._emit("focus_start", minutes=minutes, task=self._task)
         label = f" for {self._task}" if self._task else ""

@@ -141,8 +141,9 @@ fi
 if ! grep -Eq '^[A-Z0-9_]+_API_KEY=.+' .env 2>/dev/null; then
   echo
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  echo "  One-time setup — paste an API key and"
-  echo "  press Enter; JAMES detects the provider."
+  echo "  One-time setup window will open."
+  echo "  Pick a look (the orb is default), choose your provider"
+  echo "  and model, then paste your API key. Press Finish."
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   python -m james --setup || true
 fi

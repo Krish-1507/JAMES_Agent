@@ -22,7 +22,7 @@ STEPS = [
     {
         "id": "connect",
         "title": "Connect a model",
-        "body": "Choose a provider and model, then paste an API key. Keys live in JAMES's .env, never in Roamies' settings.",
+        "body": "Choose a provider and model, then paste an API key. Keys live in JAMES's .env, never in PA's settings.",
     },
     {
         "id": "voice",

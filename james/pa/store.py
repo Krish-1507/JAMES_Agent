@@ -1,6 +1,6 @@
-"""Storage primitives and natural-time parsing for Roamies.
+"""Storage primitives and natural-time parsing for PA.
 
-A faithful Python port of the Roamies sidecar's ``store.mjs`` time rules:
+A faithful Python port of the PA sidecar's ``store.mjs`` time rules:
 relative times ("in 90s", "in 1h30m"), local dates and times, repeat rules
 ("daily", "weekdays", "every 2 hours", "mon,wed,fri") and the next-occurrence
 math that keeps reminders on their wall-clock time across daylight saving.

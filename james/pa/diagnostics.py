@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import data_dir, load_settings, roamies_home, skills_dir
+from .config import data_dir, load_settings, pa_home, skills_dir
 from .jobs import job_store
 from .memory import memory_store
 from .models import main_model, main_provider_name, provider_ready
@@ -29,7 +29,7 @@ def snapshot() -> dict:
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "machine": platform.machine(),
-        "home": str(roamies_home()),
+        "home": str(pa_home()),
         "data": str(data_dir()),
         "skills_dir": str(skills_dir()),
         "look": cfg.look,
@@ -61,7 +61,7 @@ def _safe(fn, default=None):
 
 def report_text() -> str:
     data = snapshot()
-    lines = ["# JAMES companion diagnostics", ""]
+    lines = ["# PA diagnostics", ""]
     for key, value in data.items():
         lines.append(f"- **{key}**: {value}")
     return "\n".join(lines)

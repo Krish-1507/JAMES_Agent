@@ -1,10 +1,10 @@
 """The companion's own tools.
 
 JAMES's tools (files, web, documents, computer-use) stay in the registry. These
-are the Roamies-specific ones: memory and reminders, scheduled jobs, skills,
+are the PA-specific ones: memory and reminders, scheduled jobs, skills,
 cards, focus blocks, background agents and the desktop pet itself.
 
-The UI wires itself in with :func:`configure_roamies`; every hook is optional,
+The UI wires itself in with :func:`configure_pa`; every hook is optional,
 so the tools work headless too (they just don't draw anything).
 """
 
@@ -43,7 +43,7 @@ _HOOKS: dict = {
 }
 
 
-def configure_roamies(**hooks) -> None:
+def configure_pa(**hooks) -> None:
     """Attach the running UI. Unknown hooks are ignored."""
     for key, value in hooks.items():
         if key in _HOOKS:
@@ -655,8 +655,8 @@ def draw(beats: list) -> ToolResult:
     return ToolResult(ok=True, output="Drawing on screen.")
 
 
-def roamies_tool_list() -> list:
-    """Every Roamies tool, ready to register."""
+def pa_tool_list() -> list:
+    """Every PA tool, ready to register."""
     return [
         remember_commitment,
         update_commitment,
@@ -687,7 +687,7 @@ def roamies_tool_list() -> list:
 
 __all__ = [
     "check_agent",
-    "configure_roamies",
+    "configure_pa",
     "draw",
     "forget_fact",
     "forget_skill_tool",
@@ -695,10 +695,10 @@ __all__ = [
     "list_agents",
     "list_commitments",
     "list_jobs",
+    "pa_tool_list",
     "pin_avatar",
     "remember_commitment",
     "remember_fact",
-    "roamies_tool_list",
     "save_skill_tool",
     "schedule_job",
     "send_agent",

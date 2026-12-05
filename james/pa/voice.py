@@ -1,6 +1,6 @@
 """Voice: listening and speaking for the companion.
 
-Wraps JAMES's speech-to-text and text-to-speech providers with the Roamies
+Wraps JAMES's speech-to-text and text-to-speech providers with the PA
 extras: the chosen look's voice, a mouth-level callback for lip-sync, and a
 wake word. Listening and speaking happen off the UI thread.
 """
@@ -85,7 +85,7 @@ class VoiceController:
                 self._speaking = False
                 _mouth(self, "", start=False)
 
-        threading.Thread(target=run, daemon=True, name="roamies-speak").start()
+        threading.Thread(target=run, daemon=True, name="pa-speak").start()
         return True
 
     # ---- listening -------------------------------------------------------
@@ -118,7 +118,7 @@ class VoiceController:
                 with contextlib.suppress(Exception):
                     self.on_transcript(text)
 
-        thread = threading.Thread(target=run, daemon=True, name="roamies-listen")
+        thread = threading.Thread(target=run, daemon=True, name="pa-listen")
         thread.start()
         return thread
 
@@ -155,10 +155,10 @@ def _mouth(controller: VoiceController, text: str, *, start: bool) -> None:
         with contextlib.suppress(Exception):
             callback(0.0)
 
-    threading.Thread(target=animate, daemon=True, name="roamies-mouth").start()
+    threading.Thread(target=animate, daemon=True, name="pa-mouth").start()
 
 
-_ADDRESS = re.compile(r"^\s*(hey|hi|ok|okay|yo)?\s*(james|jarvis|roamie|roamies)\b[,.!:]?\s*", re.IGNORECASE)
+_ADDRESS = re.compile(r"^\s*(hey|hi|ok|okay|yo)?\s*(james|jarvis|pixel|pa)\b[,.!:]?\s*", re.IGNORECASE)
 
 
 def _clean_for_speech(text: str) -> str:

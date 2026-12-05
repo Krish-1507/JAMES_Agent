@@ -1,9 +1,9 @@
-"""Roamies settings and data locations.
+"""PA settings and data locations.
 
-Roamies keeps its own small settings file (``<data>/settings.json``) separate
+PA keeps its own small settings file (``<data>/settings.json``) separate
 from JAMES's ``.env``: appearance, shortcuts, safety toggles and the like live
 here, while provider keys continue to live in JAMES's ``.env``. Nothing secret
-is ever written to the Roamies settings file.
+is ever written to the PA settings file.
 """
 
 from __future__ import annotations
@@ -16,28 +16,28 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
-def roamies_home() -> Path:
-    """The Roamies data root (``ROAMIES_HOME`` or ``~/Roamies``)."""
-    raw = os.environ.get("ROAMIES_HOME", "").strip()
-    root = Path(raw).expanduser() if raw else Path.home() / "Roamies"
+def pa_home() -> Path:
+    """The PA data root (``PA_HOME`` or ``~/PA``)."""
+    raw = os.environ.get("PA_HOME", "").strip()
+    root = Path(raw).expanduser() if raw else Path.home() / "PA"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
 
 def data_dir() -> Path:
-    path = roamies_home() / "Data"
+    path = pa_home() / "Data"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def skills_dir() -> Path:
-    path = roamies_home() / "Skills"
+    path = pa_home() / "Skills"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def agents_dir() -> Path:
-    path = roamies_home() / "Agents"
+    path = pa_home() / "Agents"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -47,7 +47,7 @@ def settings_file() -> Path:
 
 
 @dataclass
-class RoamiesSettings:
+class PASettings:
     # identity / look
     look: str = "jarvis"
     size: str = "default"  # default | small | cursor
@@ -66,7 +66,7 @@ class RoamiesSettings:
     voice_id: str = "en-US-AriaNeural"
     tts_provider: str = "edge"
     stt_provider: str = "whisper_local"
-    wake_word: str = "hey roamies"
+    wake_word: str = "hey pa"
     live_conversation: bool = True
     speak_replies: bool = True
 
@@ -101,20 +101,20 @@ class RoamiesSettings:
 
 
 _LOCK = threading.RLock()
-_cached: RoamiesSettings | None = None
+_cached: PASettings | None = None
 
 
-def _apply_env(cfg: RoamiesSettings) -> None:
-    """Small set of environment overrides so automation can drive Roamies."""
+def _apply_env(cfg: PASettings) -> None:
+    """Small set of environment overrides so automation can drive PA."""
     mappings = {
-        "ROAMIES_LOOK": ("look", str),
-        "ROAMIES_SIZE": ("size", str),
-        "ROAMIES_USER_NAME": ("user_name", str),
-        "ROAMIES_COMPANION_NAME": ("companion_name", str),
-        "ROAMIES_VOICE": ("voice_id", str),
-        "ROAMIES_WAKE_WORD": ("wake_word", str),
-        "ROAMIES_ALLOW_ACTIONS": ("allow_actions", bool),
-        "ROAMIES_ALLOW_APP_CONTROL": ("allow_app_control", bool),
+        "PA_LOOK": ("look", str),
+        "PA_SIZE": ("size", str),
+        "PA_USER_NAME": ("user_name", str),
+        "PA_COMPANION_NAME": ("companion_name", str),
+        "PA_VOICE": ("voice_id", str),
+        "PA_WAKE_WORD": ("wake_word", str),
+        "PA_ALLOW_ACTIONS": ("allow_actions", bool),
+        "PA_ALLOW_APP_CONTROL": ("allow_app_control", bool),
     }
     for env_key, (attr, kind) in mappings.items():
         raw = os.environ.get(env_key)
@@ -126,13 +126,13 @@ def _apply_env(cfg: RoamiesSettings) -> None:
             setattr(cfg, attr, raw.strip())
 
 
-def load_settings() -> RoamiesSettings:
+def load_settings() -> PASettings:
     global _cached
     with _LOCK:
         if _cached is not None:
             return _cached
         path = settings_file()
-        cfg = RoamiesSettings()
+        cfg = PASettings()
         try:
             if path.exists():
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -141,13 +141,13 @@ def load_settings() -> RoamiesSettings:
                     if key in known:
                         setattr(cfg, key, value)
         except Exception:
-            cfg = RoamiesSettings()
+            cfg = PASettings()
         _apply_env(cfg)
         _cached = cfg
         return cfg
 
 
-def save_settings(cfg: RoamiesSettings | None = None) -> None:
+def save_settings(cfg: PASettings | None = None) -> None:
     global _cached
     with _LOCK:
         cfg = cfg or load_settings()
@@ -161,8 +161,8 @@ def save_settings(cfg: RoamiesSettings | None = None) -> None:
         _cached = cfg
 
 
-def reset_settings() -> RoamiesSettings:
-    """Forget the in-memory copy (tests call this after changing ROAMIES_HOME)."""
+def reset_settings() -> PASettings:
+    """Forget the in-memory copy (tests call this after changing PA_HOME)."""
     global _cached
     with _LOCK:
         _cached = None
@@ -180,10 +180,10 @@ class _SettingsProxy:
         save_settings()
 
 
-roamies_settings = _SettingsProxy()
+pa_settings = _SettingsProxy()
 
 
-def update(**changes) -> RoamiesSettings:
+def update(**changes) -> PASettings:
     cfg = load_settings()
     for key, value in changes.items():
         if hasattr(cfg, key):

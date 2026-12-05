@@ -1,4 +1,4 @@
-"""The Roamies desktop UI (PyQt5).
+"""The PA desktop UI (PyQt5).
 
 Importing this package does not require Qt; only :func:`run_companion` does.
 """

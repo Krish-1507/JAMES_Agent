@@ -18,7 +18,7 @@ from ..jobs import job_store
 from ..looks import get_look
 from ..memory import memory_store
 from ..store import fmt_when, now_ms
-from ..tools import configure_roamies
+from ..tools import configure_pa
 from ..voice import voice
 from .askbar import AskBar
 from .listwindow import ListWindow
@@ -85,7 +85,7 @@ class CompanionApp:
         self._wizard: SetupWizard | None = None
 
         self._wire()
-        configure_roamies(
+        configure_pa(
             ui=lambda payload: self.bridge.event.emit("ui", payload),
             show_list=self.list_window.show_list,
             list_changed=self._refresh_lists,
@@ -366,7 +366,7 @@ class CompanionApp:
 
     # ---- screenshots / focus --------------------------------------------
     def _screenshot(self, target: str = "front") -> str:
-        path = tempfile.mktemp(prefix="roamies-shot-", suffix=".png")
+        path = tempfile.mktemp(prefix="pa-shot-", suffix=".png")
         try:
             from PIL import ImageGrab
 
@@ -461,11 +461,11 @@ class CompanionApp:
 
 def run(show_setup: bool | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
-    app.setApplicationName("JAMES")
+    app.setApplicationName("PA")
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(STYLESHEET)
     controller = CompanionApp(app, show_setup=show_setup)
-    app._roamies = controller  # keep a reference alive
+    app._pa = controller  # keep a reference alive
     return app.exec_()
 
 

@@ -7,10 +7,10 @@ expressed as a **tool**; the agent loop turns natural language into tool calls.
 
 ```text
 ┌────────────────────────────────────────────┐
-│ CLI / Shell / Web UI / Voice loop          │
-│   • JamesCLI (OpenCode-style rich renderer)│
-│   • Qt shell + FastAPI sidecar + SPA       │
-│     (chat, catalog, approvals, voice)      │
+│ PA desktop companion / Voice loop          │
+│   • Pet orb + panel (chat, reminders,      │
+│     jobs, agents, skills, settings)        │
+│   • Optional FastAPI sidecar for tests     │
 ├────────────────────────────────────────────┤
 │ Assistant (sessions, history, memory,      │
 │           skills, events, switch_model)     │
@@ -69,10 +69,10 @@ text input, so typed text and voice share one conversation.
 - **`james.llm.catalog`** — the shared provider/model catalog plus
   `save_llm_config`, which persists `LLM_PROVIDER`/`LLM_MODEL` back to `.env`.
   Used by the companion Settings panel and the setup wizard.
-- **`james.roamies`** — the desktop companion: settings, memory, jobs, skills,
+- **`james.pa`** — the desktop companion: settings, memory, jobs, skills,
   safety, background agents, cards, pointing, focus, sync, diagnostics and
   self-improvement.
-- **`james.roamies.ui`** — the PyQt5 UI: pet character, control panel, draw
+- **`james.pa.ui`** — the PyQt5 UI: pet character, control panel, draw
   overlay, cards, list window, ask bar, tray, setup wizard, and app wiring.
 - **`james.ui.server`** — FastAPI sidecar kept for tests and future
   integrations: JSON API, SSE event broadcast, and static asset serving.

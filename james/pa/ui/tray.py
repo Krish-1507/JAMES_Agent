@@ -22,7 +22,7 @@ class Tray(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.icon = QSystemTrayIcon(_icon())
-        self.icon.setToolTip("JAMES companion")
+        self.icon.setToolTip("PA — JAMES companion")
         menu = QMenu()
         menu.addAction(_action("Show companion", self.summon.emit))
         menu.addAction(_action("Talk", self.talk.emit))

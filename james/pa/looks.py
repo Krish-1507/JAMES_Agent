@@ -1,4 +1,4 @@
-"""The Roamies character looks.
+"""The PA character looks.
 
 Each look has its own name, palette, voice and animations. The Python port
 draws them with QPainter rather than shipping the original pixel sprites, but
@@ -39,9 +39,9 @@ LOOKS: list[Look] = [
         glyph="◉",
     ),
     Look(
-        id="roamie",
-        name="Roamie",
-        tagline="The original: a tiny glowing pixel creature",
+        id="pixel",
+        name="Pixel",
+        tagline="A tiny glowing pixel creature with big eyes",
         description="A small pixel blob with big eyes and a spring in its step. Curious and friendly.",
         kind="blob",
         palette=("#9dffb0", "#38e07b", "#0d3b26", "#f5fff7"),
@@ -118,12 +118,15 @@ LOOKS: list[Look] = [
 ]
 
 _INDEX = {look.id: look for look in LOOKS}
+_ALIASES = {"orb": "jarvis", "sphere": "jarvis"}
 DEFAULT_LOOK = "jarvis"
 SIZES = ("default", "small", "cursor")
 
 
 def get_look(look_id: str | None) -> Look:
-    return _INDEX.get((look_id or "").strip().lower(), _INDEX[DEFAULT_LOOK])
+    key = (look_id or "").strip().lower()
+    key = _ALIASES.get(key, key)
+    return _INDEX.get(key, _INDEX[DEFAULT_LOOK])
 
 
 def look_names() -> list[str]:
@@ -132,6 +135,8 @@ def look_names() -> list[str]:
 
 def find_look_by_name(name: str | None) -> Look:
     needle = (name or "").strip().lower()
+    if needle in _ALIASES:
+        return _INDEX[_ALIASES[needle]]
     for look in LOOKS:
         if look.id == needle or look.name.lower() == needle:
             return look

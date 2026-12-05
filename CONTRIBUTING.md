@@ -10,7 +10,7 @@ cd JAMES_Agent
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e ".[ui,mcp]"
+pip install -e ".[dev,mcp,voice]"
 cp .env.example .env
 james --check
 python -m pytest -q

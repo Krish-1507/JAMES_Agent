@@ -6,7 +6,7 @@
 
 > Status: **alpha**. JAMES is a local, desktop-first LLM assistant for people who want to experiment with agentic workflows. Do not give it unrestricted access to important data or production systems yet.
 
-JAMES can work with files, documents, browser sessions, desktop controls, reminders, memory, and selected system information. It supports cloud LLM providers and OpenAI-compatible local endpoints such as Ollama.
+JAMES can work with files, documents, browser sessions, desktop controls, reminders, memory, and selected system information. It supports cloud LLM providers and OpenAI-compatible local endpoints such as Ollama. The desktop companion is called **PA** (Personal Assistant).
 
 The project’s goal is simple: make a desktop agent that is useful, inspectable, and safe by default—not an assistant that silently takes control of a machine.
 
@@ -15,8 +15,9 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
 - A desktop companion: an always-on-top character that follows the cursor,
   speaks, listens, and opens a control panel for chat, reminders, abilities
   and settings.
-- Eight looks (JARVIS, Roamie, GlayOS, Ultren, Anime Girl, Sarah, Adrian and
-  Rita X), small/default sizes, notch mode, game mode, and pinning.
+- Eight looks, including the default glowing orb (JARVIS), plus Pixel, GlayOS,
+  Ultren, Anime Girl, Sarah, Adrian and Rita X — with small/default sizes,
+  notch mode, game mode, and pinning.
 - Text and voice interaction, with configurable STT/TTS providers, push-to-talk,
   wake word, and live conversation.
 - Model selection in the Settings panel — pick provider and model from the
@@ -82,62 +83,57 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
 - Safe-by-default actions: file edits, commands and app control each have their
   own switch, dangerous calls still ask for approval, and a dry-run mode shows
   what would happen without changing anything.
-- Roamies-style data lives under `~/Roamies` (override with `ROAMIES_HOME`):
-  `Data/` for memory, jobs, chats, agents and settings, `Skills/` for
-  `SKILL.md` files. API keys stay in JAMES's `.env`.
+- PA's data lives under `~/PA` (override with `PA_HOME`): `Data/` for memory,
+  jobs, chats, agents and settings, `Skills/` for `SKILL.md` files. API keys
+  stay in JAMES's `.env`.
 
-## Quick start
+## Install
 
-Requirements: Python 3.10 or newer and Git.
+You only need two things: **Python 3.10+** and **Git**. Install them once, then
+run one command. The installer downloads everything else for you.
 
-### One-command install (recommended)
+### Windows
 
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.sh | bash
+1. Install Python from <https://www.python.org/downloads/> — tick **Add
+   python.exe to PATH**.
+2. Install Git from <https://git-scm.com/download/win>.
+3. Open **PowerShell** (Start → type `PowerShell`) and paste:
 
-# Windows — PowerShell
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.ps1 | iex"
 ```
 
-> The PowerShell one-liner works from **both** PowerShell and Command Prompt
-> (cmd). `irm` / `iex` are PowerShell-only commands, so the `powershell -Command`
-> wrapper is required when you launch it from cmd — running the bare
-> `irm ... | iex` in cmd silently does nothing.
+### macOS / Linux
 
-The installer clones JAMES to a stable location, creates a virtualenv, installs
-everything (auto-downloading dependencies), adds the `james` command to your
-PATH, and creates desktop/start-menu shortcuts. It then launches the one-time
-setup wizard — **paste your API key, press Enter** — JAMES detects the provider
-from the key format and writes a working `.env` for you.
-
-**Open a new terminal**, then:
+Open Terminal and paste:
 
 ```bash
-james              # launch the desktop companion
-james --gateway    # headless messaging-gateway mode (Telegram/WhatsApp/Discord/Slack)
-james --setup      # first-run / re-run setup
-james doctor       # environment and provider checks
+curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.sh | bash
 ```
 
-### Using the companion
+The installer puts JAMES in `~/james`, adds the `james` command, creates a
+shortcut, and opens the setup window once. In setup, pick a look (the default is
+the glowing orb), choose your provider and model, paste your API key, and
+finish. The key is saved to `.env`; it is never written to PA's settings.
 
-The character sits above other windows and follows the cursor; click it to open
-the panel. Ask by voice (push-to-talk or wake word) or type in the chat tab.
-The panel also manages reminders, scheduled background jobs, agents, skills,
-connections, memory, focus sessions and settings. Right-click the tray icon for
-quick actions; drag the character to move it, or pin it from Settings.
+Then launch it any time:
 
-### Choosing a model
+```bash
+james
+```
 
-- Open **Settings → Models** and pick any `provider:model` from the catalog;
-  JAMES applies it immediately without a restart. `custom` lets you type any id
-  (Ollama, LM Studio, vLLM...).
-- Your choice is written back to `.env` (`LLM_PROVIDER`, `LLM_MODEL`) so it
-  sticks across sessions. The `--provider` / `--model` flags override the
-  current selection for a single run.
+If the terminal says `james` is not found, close it and open a new one.
 
-### Manual install
+### Prefer a download? (no Git needed)
+
+1. Download the ZIP: <https://github.com/Krish-1507/JAMES_Agent/archive/refs/heads/main.zip>
+2. Extract it.
+3. **Windows:** right-click `install.ps1` → **Run with PowerShell**. If Windows
+   blocks it, open PowerShell in that folder and run
+   `powershell -ExecutionPolicy Bypass -File install.ps1`.
+4. **macOS / Linux:** open Terminal in that folder and run `bash install.sh`.
+
+### Manual install (developers)
 
 ```bash
 git clone https://github.com/Krish-1507/JAMES_Agent.git
@@ -146,16 +142,30 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[mcp,voice]"
-james --setup      # interactive wizard: paste key, pick voice, writes .env
-james              # launch the companion
+james
 ```
 
-`--setup` runs a quick wizard. In the express path you paste an API key and
-JAMES detects the provider (OpenAI, Anthropic, Gemini, Groq, OpenRouter, ...)
-and applies its default model — just press Enter to accept. It writes a `.env`
-file (gitignored, chmod 600 on POSIX). It auto-runs on first launch when no
-`.env` exists. If you already have a key, just `cp .env.example .env` and edit
-it instead.
+`james --setup` re-opens the setup window at any time. `james --check` prints
+the active provider and whether a key is configured, and `james doctor` runs
+environment checks.
+
+### Using PA
+
+PA is the desktop companion. The character (the orb by default) sits above
+other windows and follows the cursor; click it to open the panel. Ask by voice
+(push-to-talk or wake word) or type in the chat tab. The panel also manages
+reminders, scheduled background jobs, agents, skills, connections, memory,
+focus sessions and settings. Right-click the tray icon for quick actions; drag
+the character to move it, or pin it from Settings.
+
+### Choosing a model
+
+- Open **Settings → Provider/Model** and pick any `provider:model` from the
+  catalog; JAMES applies it immediately without a restart. `custom` lets you
+  type any id (Ollama, LM Studio, vLLM...).
+- Your choice is written back to `.env` (`LLM_PROVIDER`, `LLM_MODEL`) so it
+  sticks across sessions. The `--provider` / `--model` flags override the
+  current selection for a single run.
 
 For a local Ollama-compatible endpoint:
 
@@ -243,7 +253,7 @@ use their native tool-calling protocol with the same registry as the executor.
 > Duplex mode needs `VOICE_ENABLED=true` and a wake engine other than `none`
 > to be always-available; with `WAKE_ENGINE=none` the session activates
 > immediately. Voice interactions run the full agent loop, so dangerous
-> actions still require confirmation exactly as they do in text mode.
+> actions still require confirmation exactly as they do for typed messages.
 
 ## Safety model
 
@@ -386,9 +396,9 @@ Core modules:
 - `james/tools/forge_tools.py` — constrained generated-skill runtime.
 - `james/core/assistant.py` — orchestration, encrypted history, and `switch_model` (live provider/agent rebuild).
 - `james/core/guard.py` — offline egress guard.
-- `james/roamies/` — the companion: settings, memory, jobs, skills, safety,
+- `james/pa/` — the companion: settings, memory, jobs, skills, safety,
   background agents, cards, pointing, charts, focus and self-improvement.
-- `james/roamies/ui/` — the PyQt5 desktop UI: pet character, control panel,
+- `james/pa/ui/` — the PyQt5 desktop UI: pet character, control panel,
   draw overlay, cards, list window, ask bar, tray, setup wizard, and app wiring.
 - `james/ui/__init__.py` — `run_ui` entry point that launches the companion.
 - `james/ui/server.py` — the FastAPI sidecar (kept for tests and future

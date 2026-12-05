@@ -30,7 +30,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ..agent import agent_store
-from ..config import load_settings, roamies_home, update
+from ..config import load_settings, pa_home, update
 from ..connections import connection_store
 from ..diagnostics import write_report
 from ..jobs import AGENT_TYPES, job_store
@@ -71,7 +71,7 @@ class PanelWindow(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool)
         self.companion = companion
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("JAMES")
+        self.setWindowTitle("PA")
         self._building = True
         self._worker: ChatWorker | None = None
         self._build()
@@ -772,7 +772,7 @@ class PanelWindow(QWidget):
         form.addRow("Trouble", holder)
 
         data_btn = QPushButton("Open data folder")
-        data_btn.clicked.connect(lambda: __import__("os").startfile(str(roamies_home())))
+        data_btn.clicked.connect(lambda: __import__("os").startfile(str(pa_home())))
         form.addRow("", data_btn)
 
         scroll.setWidget(inner)

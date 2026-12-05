@@ -7,7 +7,7 @@ are read with ``use_skill`` when one fits.
 
 Skills can also be installed from a GitHub repo/folder link, a skills.sh page
 or a raw ``SKILL.md`` link. Every fetched file is screened by
-:func:`james.roamies.safety.check_skill` before it is written.
+:func:`james.pa.safety.check_skill` before it is written.
 """
 
 from __future__ import annotations
@@ -251,7 +251,7 @@ def _http_get(url: str, *, json_mode: bool = False, limit: int = MAX_SKILL_MD * 
         res = requests.get(
             at,
             timeout=timeout,
-            headers={"user-agent": "JAMES-Roamies", "accept": "application/vnd.github+json" if json_mode else "text/plain, text/markdown, */*"},
+            headers={"user-agent": "JAMES-PA", "accept": "application/vnd.github+json" if json_mode else "text/plain, text/markdown, */*"},
             allow_redirects=False,
         )
         if 300 <= res.status_code < 400 and res.headers.get("location"):

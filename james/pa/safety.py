@@ -114,9 +114,9 @@ _BAD_HOSTS = re.compile(
 
 def _settings():
     try:
-        from .config import roamies_settings
+        from .config import pa_settings
 
-        return roamies_settings
+        return pa_settings
     except Exception:  # pragma: no cover - config always importable, but be safe
         return None
 

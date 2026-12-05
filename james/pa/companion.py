@@ -33,7 +33,7 @@ from .safety import (
     check_path,
 )
 from .skills import list_skills, skill_index
-from .tools import configure_roamies, roamies_tool_list
+from .tools import configure_pa, pa_tool_list
 from .voice import voice
 
 _APP_TOOLS = {
@@ -86,7 +86,7 @@ _NETWORK = {"fetch_url", "web_search", "extract_links", "research", "extract_aud
 
 
 class SafeRegistry:
-    """A registry wrapper that enforces Roamies' safe-by-default settings."""
+    """A registry wrapper that enforces PA's safe-by-default settings."""
 
     def __init__(self, base: ToolRegistry):
         self.base = base
@@ -131,7 +131,7 @@ class SafeRegistry:
 
 def build_registry() -> SafeRegistry:
     base = ToolRegistry()
-    for tool in roamies_tool_list():
+    for tool in pa_tool_list():
         base.register(tool)
     return SafeRegistry(base)
 
@@ -156,12 +156,12 @@ class Companion:
         self._recent_fired: list[dict] = []
         self.apply_permissions()
         agent_store.on_change = lambda task: self.emit("agent_changed", agent=task)
-        configure_roamies(ui=lambda payload: self.emit(payload.get("kind", "ui"), **{k: v for k, v in payload.items() if k != "kind"}))
+        configure_pa(ui=lambda payload: self.emit(payload.get("kind", "ui"), **{k: v for k, v in payload.items() if k != "kind"}))
         voice.on_wake = lambda: self.emit("wake")
         voice.on_transcript = lambda text: self.emit("transcript", text=text)
 
     def apply_permissions(self) -> None:
-        """Mirror Roamies' action switches into JAMES's safety tiers."""
+        """Mirror PA's action switches into JAMES's safety tiers."""
         cfg = load_settings()
         settings = configure_settings()
         settings.assistant.mode = "full" if cfg.allow_actions else "standard"
@@ -301,7 +301,7 @@ class Companion:
             finally:
                 self._learning.release()
 
-        threading.Thread(target=run, daemon=True, name="roamies-learn").start()
+        threading.Thread(target=run, daemon=True, name="pa-learn").start()
 
     # ---- schedules -------------------------------------------------------
     def tick(self) -> list[dict]:
@@ -339,7 +339,7 @@ class Companion:
                 with contextlib.suppress(Exception):
                     self.tick()
 
-        self._scheduler = threading.Thread(target=loop, daemon=True, name="roamies-scheduler")
+        self._scheduler = threading.Thread(target=loop, daemon=True, name="pa-scheduler")
         self._scheduler.start()
 
     def stop_scheduler(self) -> None:

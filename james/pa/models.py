@@ -1,6 +1,6 @@
 """Model choice and per-job routing.
 
-The main chat model is JAMES's model. Roamies additionally lets the cheap jobs
+The main chat model is JAMES's model. PA additionally lets the cheap jobs
 (folding a chat, learning facts and skills) use a smaller model, and lets each
 of those pick its own. Empty means "use the main model".
 """

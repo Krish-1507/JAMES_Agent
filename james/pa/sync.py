@@ -1,7 +1,7 @@
 """Memory sync.
 
-Point Roamies at a folder in a synced drive (Dropbox, iCloud, OneDrive) and it
-keeps a single ``roamies-sync.json`` there holding facts, commitments and
+Point PA at a folder in a synced drive (Dropbox, iCloud, OneDrive) and it
+keeps a single ``pa-sync.json`` there holding facts, commitments and
 skills. Merging is by id and newest-wins, so two computers can share one
 memory without wiping each other.
 """
@@ -16,7 +16,7 @@ from .memory import memory_store
 from .skills import list_skills, read_skill, save_skill
 from .store import now_ms, write_json
 
-BUNDLE = "roamies-sync.json"
+BUNDLE = "pa-sync.json"
 
 
 def _read_bundle(folder: Path) -> dict:

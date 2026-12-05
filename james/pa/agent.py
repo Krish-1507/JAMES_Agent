@@ -212,7 +212,7 @@ class AgentStore:
     ) -> dict:
         record = self.create(task, type, returns, name)
         self._cancel[record["id"]] = threading.Event()
-        thread = threading.Thread(target=self._run, args=(record["id"],), daemon=True, name=f"roamies-agent-{record['id']}")
+        thread = threading.Thread(target=self._run, args=(record["id"],), daemon=True, name=f"pa-agent-{record['id']}")
         thread.start()
         return record
 
