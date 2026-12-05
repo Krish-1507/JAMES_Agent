@@ -4,7 +4,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.ps1 | iex"
 #
 # Installs JAMES to a stable per-user location (~\james), creates a virtualenv
-# with all core + optional (GUI/MCP) dependencies, puts the `james` command on
+# with all core + optional (GUI/MCP/voice) dependencies, puts the `james` command on
 # your PATH, and creates desktop + Start Menu shortcuts.
 #
 #   james              # desktop companion
@@ -12,7 +12,7 @@
 # Flags (only used when you run install.ps1 directly):
 #   -InstallDir path   custom install directory
 #   -WithBrowser       Playwright + Chromium
-#   -WithVoice         STT/TTS engines
+#   -WithVoice         STT/TTS engines (already included by default)
 #   -WithDesktop       pyautogui / clipboard / system control
 #   -WithDocs          Word / PowerPoint / PDF generation
 #   -WithAll           everything optional
@@ -99,9 +99,8 @@ if ($Minimal) {
 } elseif ($WithAll) {
     $extras = "all"
 } else {
-    $extras = "ui,mcp"
+    $extras = "ui,mcp,voice"
     if ($WithBrowser) { $extras += ",browser" }
-    if ($WithVoice)   { $extras += ",voice" }
     if ($WithDesktop) { $extras += ",desktop" }
     if ($WithDocs)    { $extras += ",docs" }
 }

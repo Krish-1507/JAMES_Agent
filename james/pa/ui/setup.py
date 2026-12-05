@@ -21,6 +21,7 @@ from ..config import load_settings
 from ..looks import LOOKS
 from ..models import catalog, save_api_key
 from ..onboarding import STEPS, setup_guide
+from ..voice import STT_PROVIDERS, TTS_PROVIDERS
 from .theme import MUTED, app_font
 
 
@@ -140,13 +141,31 @@ class SetupWizard(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         cfg = load_settings()
-        self.voice_check = QCheckBox("Voice enabled (it can speak)")
+        self.voice_check = QCheckBox("Voice enabled (it can listen and speak)")
         self.voice_check.setChecked(cfg.voice_enabled)
         self.speak_check = QCheckBox("Speak replies out loud")
         self.speak_check.setChecked(cfg.speak_replies)
+        self.stt_combo = QComboBox()
+        for value, label in STT_PROVIDERS:
+            self.stt_combo.addItem(label, value)
+        self.stt_combo.setCurrentIndex(max(0, self.stt_combo.findData(cfg.stt_provider)))
+        self.tts_combo = QComboBox()
+        for value, label in TTS_PROVIDERS:
+            self.tts_combo.addItem(label, value)
+        self.tts_combo.setCurrentIndex(max(0, self.tts_combo.findData(cfg.tts_provider)))
+        self.voice_edit = QLineEdit(cfg.voice_id)
+        self.voice_edit.setPlaceholderText("Edge voice, e.g. en-US-AriaNeural")
         lay.addWidget(self.voice_check)
         lay.addWidget(self.speak_check)
-        lay.addWidget(_hint("You can still type everything. Listening starts only when you ask."))
+        lay.addWidget(_field("Listen with", self.stt_combo))
+        lay.addWidget(_field("Speak with", self.tts_combo))
+        lay.addWidget(_field("Edge voice", self.voice_edit))
+        lay.addWidget(
+            _hint(
+                "You can still type everything. Cloud voice providers use the keys in JAMES's .env; "
+                "Edge and system voices need no key."
+            )
+        )
         lay.addStretch(1)
         return page
 
@@ -203,6 +222,9 @@ class SetupWizard(QDialog):
                 "model": self.model_combo.currentText(),
                 "voice_enabled": self.voice_check.isChecked(),
                 "speak_replies": self.speak_check.isChecked(),
+                "stt_provider": self.stt_combo.currentData(),
+                "tts_provider": self.tts_combo.currentData(),
+                "voice_id": self.voice_edit.text().strip(),
                 "allow_actions": self.actions_check.isChecked(),
                 "allow_app_control": self.app_check.isChecked(),
             }
@@ -216,7 +238,8 @@ class SetupWizard(QDialog):
             f"Look: {look.name}\n"
             f"Names: {a.get('companion_name')} for {a.get('user_name')}\n"
             f"Model: {a.get('provider')} / {a.get('model')}\n"
-            f"Voice: {'on' if a.get('voice_enabled') else 'off'}\n"
+            f"Voice: {'on' if a.get('voice_enabled') else 'off'} "
+            f"({a.get('stt_provider')} in, {a.get('tts_provider')} out)\n"
             f"File edits and commands: {actions}\n\n"
             "Everything here can be changed later in Settings."
         )

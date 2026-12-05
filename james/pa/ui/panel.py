@@ -40,6 +40,7 @@ from ..models import catalog, choose_main_model, save_api_key
 from ..skills import list_skills, read_skill, save_skill
 from ..store import fmt_when, now_ms
 from ..updates import check as check_updates
+from ..voice import STT_PROVIDERS, TTS_PROVIDERS
 from .theme import ACCENT, BG_2, LINE, MUTED, TEAL, app_font
 
 PAGES = ["Home", "Chats", "Reminders", "Abilities", "Settings"]
@@ -725,6 +726,14 @@ class PanelWindow(QWidget):
         self.name_edit = QLineEdit()
         self.speak_check = QCheckBox("Speak replies")
         self.voice_check = QCheckBox("Voice enabled")
+        self.stt_combo = QComboBox()
+        for value, label in STT_PROVIDERS:
+            self.stt_combo.addItem(label, value)
+        self.tts_combo = QComboBox()
+        for value, label in TTS_PROVIDERS:
+            self.tts_combo.addItem(label, value)
+        self.voice_edit = QLineEdit()
+        self.voice_edit.setPlaceholderText("Edge voice, e.g. en-US-AriaNeural")
         self.actions_check = QCheckBox("Allow file edits and commands")
         self.app_check = QCheckBox("Allow app control (clicking and typing)")
         self.learn_check = QCheckBox("Learn skills from chats")
@@ -746,6 +755,9 @@ class PanelWindow(QWidget):
         form.addRow("Companion name", self.name_edit)
         form.addRow("", self.voice_check)
         form.addRow("", self.speak_check)
+        form.addRow("Listen with", self.stt_combo)
+        form.addRow("Speak with", self.tts_combo)
+        form.addRow("Edge voice", self.voice_edit)
         form.addRow("", self.actions_check)
         form.addRow("", self.app_check)
         form.addRow("", self.learn_check)
@@ -788,6 +800,9 @@ class PanelWindow(QWidget):
         self.name_edit.setText(cfg.companion_name)
         self.voice_check.setChecked(cfg.voice_enabled)
         self.speak_check.setChecked(cfg.speak_replies)
+        self.stt_combo.setCurrentIndex(max(0, self.stt_combo.findData(cfg.stt_provider)))
+        self.tts_combo.setCurrentIndex(max(0, self.tts_combo.findData(cfg.tts_provider)))
+        self.voice_edit.setText(cfg.voice_id)
         self.actions_check.setChecked(cfg.allow_actions)
         self.app_check.setChecked(cfg.allow_app_control)
         self.learn_check.setChecked(cfg.learn_skills)
@@ -835,6 +850,9 @@ class PanelWindow(QWidget):
             companion_name=self.name_edit.text().strip() or "JAMES",
             voice_enabled=self.voice_check.isChecked(),
             speak_replies=self.speak_check.isChecked(),
+            stt_provider=self.stt_combo.currentData(),
+            tts_provider=self.tts_combo.currentData(),
+            voice_id=self.voice_edit.text().strip(),
             allow_actions=self.actions_check.isChecked(),
             allow_app_control=self.app_check.isChecked(),
             learn_skills=self.learn_check.isChecked(),

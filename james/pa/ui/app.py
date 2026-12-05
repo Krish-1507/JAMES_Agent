@@ -416,6 +416,7 @@ class CompanionApp:
 
     def _apply_settings(self) -> None:
         self.cfg = load_settings()
+        voice.reset()
         self.pet.set_look(get_look(self.cfg.look))
         self.pet.set_size(self.cfg.size)
         self.tray.update_look()

@@ -111,6 +111,12 @@ class SetupGuide:
             changes["voice_enabled"] = bool(answers["voice_enabled"])
         if "speak_replies" in answers:
             changes["speak_replies"] = bool(answers["speak_replies"])
+        if answers.get("stt_provider"):
+            changes["stt_provider"] = str(answers["stt_provider"])
+        if answers.get("tts_provider"):
+            changes["tts_provider"] = str(answers["tts_provider"])
+        if "voice_id" in answers:
+            changes["voice_id"] = str(answers["voice_id"] or "").strip()
         if "allow_actions" in answers:
             changes["allow_actions"] = bool(answers["allow_actions"])
         if "allow_app_control" in answers:

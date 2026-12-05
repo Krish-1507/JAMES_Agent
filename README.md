@@ -141,11 +141,13 @@ cd JAMES_Agent
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e ".[mcp,voice]"
+pip install -e ".[ui,mcp,voice]"
 james
 ```
 
-`james --setup` re-opens the setup window at any time. `james --check` prints
+Setup runs on first launch and configures the look, model, voice providers and
+safety switches. It does not reopen once finished; change anything later from
+Settings. `james --setup` re-opens the setup window at any time. `james --check` prints
 the active provider and whether a key is configured, and `james doctor` runs
 environment checks.
 
@@ -194,9 +196,10 @@ Microsoft Edge voices (no API key):
 VOICE_ENABLED=true
 STT_PROVIDER=whisper_local
 TTS_PROVIDER=edge
+EDGE_VOICE=en-US-AriaNeural
 ```
 
-- **TTS**: `edge` (recommended — free, human-like, needs the `[voice]` extra),
+- **TTS**: `edge` (recommended — free, human-like, included by the installers),
   `pyttsx3` (offline system voices), or premium `openai` / `elevenlabs`
   (most human, need their API key). Missing `edge-tts` falls back to
   `pyttsx3`, then text output — JAMES never fails to start.

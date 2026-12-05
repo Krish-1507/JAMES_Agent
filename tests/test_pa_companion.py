@@ -242,6 +242,9 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
         name_edit=SimpleNamespace(text=lambda: "PA"),
         voice_check=SimpleNamespace(isChecked=lambda: True),
         speak_check=SimpleNamespace(isChecked=lambda: True),
+        stt_combo=SimpleNamespace(currentData=lambda: "google"),
+        tts_combo=SimpleNamespace(currentData=lambda: "edge"),
+        voice_edit=SimpleNamespace(text=lambda: "en-US-GuyNeural"),
         actions_check=SimpleNamespace(isChecked=lambda: False),
         app_check=SimpleNamespace(isChecked=lambda: False),
         learn_check=SimpleNamespace(isChecked=lambda: True),
@@ -258,6 +261,10 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
     panel_mod.PanelWindow._save_settings(fake)
     assert ("saved",) in calls
     assert ("clear",) not in calls
+    saved = next(call[1] for call in calls if call[0] == "update")
+    assert saved["stt_provider"] == "google"
+    assert saved["tts_provider"] == "edge"
+    assert saved["voice_id"] == "en-US-GuyNeural"
     toasts = [call[1] for call in calls if call[0] == "toast"]
     assert len(toasts) == 1 and "read-only env" in toasts[0]
 
@@ -270,6 +277,79 @@ def test_voice_transcripts_are_handled_once() -> None:
     CompanionApp._on_event(fake, "voice_text", {"text": "hello"})
     CompanionApp._on_event(fake, "transcript", {"text": "hello"})
     assert seen == ["hello"]
+
+
+def test_onboarding_applies_voice_settings(pa_home: Path) -> None:
+    from james.pa.onboarding import SetupGuide
+
+    SetupGuide().apply(
+        {
+            "look": "jarvis",
+            "user_name": "Krish",
+            "companion_name": "PA",
+            "voice_enabled": False,
+            "speak_replies": False,
+            "stt_provider": "google",
+            "tts_provider": "pyttsx3",
+            "voice_id": "en-US-GuyNeural",
+        }
+    )
+    cfg = rconfig.load_settings()
+    assert cfg.voice_enabled is False
+    assert cfg.speak_replies is False
+    assert cfg.stt_provider == "google"
+    assert cfg.tts_provider == "pyttsx3"
+    assert cfg.voice_id == "en-US-GuyNeural"
+
+
+def test_setup_ready_marks_first_run_done(pa_home: Path) -> None:
+    from james.pa.onboarding import STEPS, SetupGuide
+
+    guide = SetupGuide()
+    assert rconfig.load_settings().first_run_done is False
+    for step in STEPS:
+        guide.complete(step["id"])
+    assert rconfig.load_settings().first_run_done is True
+
+
+def test_voice_controller_uses_pa_voice_settings(
+    pa_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from james.pa import voice as pa_voice
+
+    cfg = rconfig.load_settings()
+    cfg.tts_provider = "edge"
+    cfg.voice_id = "en-US-GuyNeural"
+    rconfig.save_settings(cfg)
+    monkeypatch.setattr(
+        pa_voice,
+        "configure_settings",
+        lambda: SimpleNamespace(
+            voice=SimpleNamespace(tts_provider="edge", edge_voice="en-US-AriaNeural")
+        ),
+    )
+    seen: dict[str, str] = {}
+    monkeypatch.setattr(
+        pa_voice,
+        "build_tts",
+        lambda settings: seen.update(
+            provider=settings.tts_provider, voice=settings.edge_voice
+        )
+        or object(),
+    )
+    assert pa_voice.VoiceController().tts() is not None
+    assert seen == {"provider": "edge", "voice": "en-US-GuyNeural"}
+
+
+def test_voice_controller_does_not_block_on_text_stt(
+    pa_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from james.pa import voice as pa_voice
+    from james.voice.stt import TextSTT
+
+    controller = pa_voice.VoiceController()
+    monkeypatch.setattr(controller, "stt", lambda: TextSTT())
+    assert controller.listen() == ""
 
 
 def test_setup_warns_when_key_cannot_be_saved(monkeypatch: pytest.MonkeyPatch) -> None:

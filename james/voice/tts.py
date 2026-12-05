@@ -178,7 +178,7 @@ def build_tts(cfg: VoiceSettings) -> TTSProvider:
         return NoneTTS()
     try:
         if cfg.tts_provider == "edge":
-            return EdgeTTS()
+            return EdgeTTS(cfg.edge_voice)
         if cfg.tts_provider == "openai":
             return OpenAITTS(cfg.whisper_api_key)
         if cfg.tts_provider == "elevenlabs":

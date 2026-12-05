@@ -12,11 +12,25 @@ import re
 import threading
 
 from james.config import configure_settings
-from james.voice.stt import build_stt
+from james.voice.stt import TextSTT, build_stt
 from james.voice.tts import build_tts
 
 from .config import load_settings
 from .looks import get_look
+
+STT_PROVIDERS = [
+    ("whisper_local", "Local Whisper"),
+    ("whisper_api", "OpenAI Whisper API"),
+    ("google", "Google Speech"),
+    ("none", "Type only"),
+]
+TTS_PROVIDERS = [
+    ("edge", "Edge voices"),
+    ("pyttsx3", "System voice"),
+    ("openai", "OpenAI"),
+    ("elevenlabs", "ElevenLabs"),
+    ("none", "Text only"),
+]
 
 
 class VoiceController:
@@ -35,8 +49,7 @@ class VoiceController:
         cfg = load_settings()
         look = get_look(cfg.look)
         settings.tts_provider = cfg.tts_provider or settings.tts_provider
-        if hasattr(settings, "voice"):
-            settings.voice = cfg.voice_id or look.voice
+        settings.edge_voice = cfg.voice_id or look.voice
         return settings
 
     def tts(self):
@@ -92,7 +105,7 @@ class VoiceController:
     def listen(self, *, timeout: float | None = None) -> str:
         """Blocking listen. Returns the transcript, or '' if nothing was said."""
         provider = self.stt()
-        if provider is None:
+        if provider is None or isinstance(provider, TextSTT):
             return ""
         try:
             return str(provider.listen() or "").strip()

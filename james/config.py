@@ -208,6 +208,7 @@ class VoiceSettings:
     enabled: bool = field(default_factory=lambda: _bool("VOICE_ENABLED", True))
     stt_provider: str = field(default_factory=lambda: _env("STT_PROVIDER", "whisper_local").lower())
     tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "edge").lower())
+    edge_voice: str = field(default_factory=lambda: _env("EDGE_VOICE", "en-US-AriaNeural"))
     whisper_api_key: str = field(default_factory=lambda: _env("WHISPER_API_KEY"))
     elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"))
     elevenlabs_voice_id: str = field(
