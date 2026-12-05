@@ -1,17 +1,16 @@
-"""Optional GUI package.
+"""Desktop companion entry point.
 
-PyQt5 is an optional dependency; importing the package must not require it.
-The default ``run_ui`` delegates to the Qt shell and falls back to browser
-mode when Qt is not installed.
+PyQt5 is an optional dependency; importing this package must not require it.
+``run_ui`` launches the Roamies-style companion window.
 """
 
 from __future__ import annotations
 
 
-def run_ui(port: int = 8124) -> int:
-    from .shell import run_ui as _run_ui
+def run_ui(show_setup: bool | None = None) -> int:
+    from ..roamies.ui import run_companion
 
-    return _run_ui(port=port)
+    return run_companion(show_setup=show_setup)
 
 
 __all__ = ["run_ui"]

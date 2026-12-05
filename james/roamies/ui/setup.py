@@ -1,0 +1,275 @@
+"""First-run setup wizard."""
+
+from __future__ import annotations
+
+from contextlib import suppress
+
+from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..config import load_settings
+from ..looks import LOOKS
+from ..models import catalog, save_api_key
+from ..onboarding import STEPS, setup_guide
+from .theme import MUTED, app_font
+
+
+class SetupWizard(QDialog):
+    finished_setup = pyqtSignal()
+
+    def __init__(self, companion=None, parent=None):
+        super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
+        self.companion = companion
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.resize(560, 460)
+        self._answers: dict = {}
+        self._build()
+        self._load_current()
+
+    def _build(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        from PyQt5.QtWidgets import QFrame
+
+        frame = QFrame()
+        frame.setStyleSheet("QFrame#wiz { background: #141a22; border: 1px solid #2b3545; border-radius: 18px; }")
+        frame.setObjectName("wiz")
+        outer.addWidget(frame)
+        lay = QVBoxLayout(frame)
+        lay.setContentsMargins(26, 22, 26, 18)
+        lay.setSpacing(12)
+
+        self.title = QLabel("")
+        self.title.setFont(app_font(18, 600))
+        self.body = QLabel("")
+        self.body.setWordWrap(True)
+        self.body.setStyleSheet(f"color: {MUTED};")
+        lay.addWidget(self.title)
+        lay.addWidget(self.body)
+
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self._page_meet())
+        self.stack.addWidget(self._page_connect())
+        self.stack.addWidget(self._page_voice())
+        self.stack.addWidget(self._page_safety())
+        self.stack.addWidget(self._page_ready())
+        lay.addWidget(self.stack, 1)
+
+        row = QHBoxLayout()
+        self.skip_btn = QPushButton("Skip")
+        self.skip_btn.clicked.connect(self._skip)
+        self.back_btn = QPushButton("Back")
+        self.back_btn.clicked.connect(self._back)
+        self.next_btn = QPushButton("Next")
+        self.next_btn.setObjectName("accent")
+        self.next_btn.clicked.connect(self._next)
+        row.addWidget(self.skip_btn)
+        row.addStretch(1)
+        row.addWidget(self.back_btn)
+        row.addWidget(self.next_btn)
+        lay.addLayout(row)
+
+    # ---- pages -----------------------------------------------------------
+    def _page_meet(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.look_combo = QComboBox()
+        for look in LOOKS:
+            self.look_combo.addItem(f"{look.name} - {look.tagline}", look.id)
+        self.user_edit = QLineEdit(load_settings().user_name)
+        self.name_edit = QLineEdit(load_settings().companion_name)
+        lay.addWidget(_field("Companion look", self.look_combo))
+        lay.addWidget(_field("Your name", self.user_edit))
+        lay.addWidget(_field("What it calls itself", self.name_edit))
+        lay.addStretch(1)
+        return page
+
+    def _page_connect(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        cat = catalog()
+        self.provider_combo = QComboBox()
+        self.model_combo = QComboBox()
+        for prov in cat["providers"]:
+            self.provider_combo.addItem(prov["id"], prov["id"])
+        self.provider_combo.setCurrentIndex(max(0, self.provider_combo.findData(cat["provider"])))
+        self.provider_combo.currentIndexChanged.connect(self._fill_models)
+        self._catalog = cat
+        self._fill_models()
+        self.key_edit = QLineEdit()
+        self.key_edit.setEchoMode(QLineEdit.Password)
+        self.key_edit.setPlaceholderText("Leave empty to keep the key already in .env")
+        lay.addWidget(_field("Provider", self.provider_combo))
+        lay.addWidget(_field("Model", self.model_combo))
+        lay.addWidget(_field("API key", self.key_edit))
+        note = QLabel("Keys are written to JAMES's .env (chmod 600). Choose Custom to point at a local model.")
+        note.setWordWrap(True)
+        note.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
+        lay.addWidget(note)
+        lay.addStretch(1)
+        return page
+
+    def _fill_models(self) -> None:
+        provider = self.provider_combo.currentData()
+        self.model_combo.clear()
+        entry = next((p for p in self._catalog["providers"] if p["id"] == provider), None)
+        models = (entry or {}).get("models") or []
+        if models:
+            self.model_combo.addItems(models)
+            idx = self.model_combo.findText(self._catalog["model"])
+            if self._catalog["provider"] == provider and idx >= 0:
+                self.model_combo.setCurrentIndex(idx)
+        else:
+            self.model_combo.setEditable(True)
+            self.model_combo.addItem("")
+
+    def _page_voice(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        cfg = load_settings()
+        self.voice_check = QCheckBox("Voice enabled (it can speak)")
+        self.voice_check.setChecked(cfg.voice_enabled)
+        self.speak_check = QCheckBox("Speak replies out loud")
+        self.speak_check.setChecked(cfg.speak_replies)
+        lay.addWidget(self.voice_check)
+        lay.addWidget(self.speak_check)
+        lay.addWidget(_hint("You can still type everything. Listening starts only when you ask."))
+        lay.addStretch(1)
+        return page
+
+    def _page_safety(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        cfg = load_settings()
+        self.actions_check = QCheckBox("Allow file edits and commands")
+        self.actions_check.setChecked(cfg.allow_actions)
+        self.app_check = QCheckBox("Allow app control (click and type in other apps)")
+        self.app_check.setChecked(cfg.allow_app_control)
+        lay.addWidget(self.actions_check)
+        lay.addWidget(self.app_check)
+        lay.addWidget(
+            _hint(
+                "Safe by default: with both off it can look, read and point, but not change anything. "
+                "You can turn these on later in Settings."
+            )
+        )
+        lay.addStretch(1)
+        return page
+
+    def _page_ready(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.ready_label = QLabel("")
+        self.ready_label.setWordWrap(True)
+        lay.addWidget(self.ready_label)
+        lay.addWidget(_hint("Click the companion to open the panel. Drag to move, double-click to talk."))
+        lay.addStretch(1)
+        return page
+
+    # ---- navigation ------------------------------------------------------
+    def _load_current(self) -> None:
+        index = self.stack.currentIndex()
+        step = STEPS[min(index, len(STEPS) - 1)]
+        self.title.setText(step["title"])
+        self.body.setText(step["body"])
+        self.back_btn.setEnabled(index > 0)
+        self.skip_btn.setVisible(index < len(STEPS) - 1)
+        self.next_btn.setText("Finish" if index == len(STEPS) - 1 else "Next")
+        if index == len(STEPS) - 1:
+            self._render_ready()
+
+    def _collect(self) -> None:
+        self._answers.update(
+            {
+                "look": self.look_combo.currentData(),
+                "user_name": self.user_edit.text().strip(),
+                "companion_name": self.name_edit.text().strip(),
+                "provider": self.provider_combo.currentData(),
+                "model": self.model_combo.currentText(),
+                "voice_enabled": self.voice_check.isChecked(),
+                "speak_replies": self.speak_check.isChecked(),
+                "allow_actions": self.actions_check.isChecked(),
+                "allow_app_control": self.app_check.isChecked(),
+            }
+        )
+
+    def _render_ready(self) -> None:
+        a = self._answers
+        look = next((x for x in LOOKS if x.id == a.get("look")), LOOKS[0])
+        actions = "on" if a.get("allow_actions") else "off"
+        self.ready_label.setText(
+            f"Look: {look.name}\n"
+            f"Names: {a.get('companion_name')} for {a.get('user_name')}\n"
+            f"Model: {a.get('provider')} / {a.get('model')}\n"
+            f"Voice: {'on' if a.get('voice_enabled') else 'off'}\n"
+            f"File edits and commands: {actions}\n\n"
+            "Everything here can be changed later in Settings."
+        )
+
+    def _next(self) -> None:
+        self._collect()
+        if self.stack.currentIndex() == len(STEPS) - 1:
+            self._finish()
+            return
+        self.stack.setCurrentIndex(self.stack.currentIndex() + 1)
+        if self.stack.currentIndex() == len(STEPS) - 1:
+            self._render_ready()
+        self._load_current()
+
+    def _back(self) -> None:
+        self._collect()
+        self.stack.setCurrentIndex(max(0, self.stack.currentIndex() - 1))
+        self._load_current()
+
+    def _skip(self) -> None:
+        self._finish()
+
+    def _finish(self) -> None:
+        self._collect()
+        setup_guide.apply(self._answers)
+        with suppress(Exception):
+            save_api_key(self._answers.get("provider", ""), self.key_edit.text())
+        for step in STEPS:
+            setup_guide.complete(step["id"])
+        if self.companion:
+            self.companion.apply_permissions()
+        self.finished_setup.emit()
+        self.accept()
+
+
+def _field(label: str, widget: QWidget) -> QWidget:
+    holder = QWidget()
+    lay = QVBoxLayout(holder)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(4)
+    tag = QLabel(label)
+    tag.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
+    lay.addWidget(tag)
+    lay.addWidget(widget)
+    return holder
+
+
+def _hint(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
+    return label
+
+
+__all__ = ["SetupWizard"]

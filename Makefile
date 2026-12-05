@@ -1,4 +1,4 @@
-.PHONY: install dev run text ui check lint test new-tool clean format doctor
+.PHONY: install dev run ui check lint test new-tool clean format doctor
 
 install:
 	pip install -e .
@@ -10,9 +10,6 @@ dev:
 
 run:
 	james
-
-text:
-	james --text
 
 ui:
 	james --ui

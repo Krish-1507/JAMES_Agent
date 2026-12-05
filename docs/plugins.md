@@ -160,8 +160,8 @@ same name and are marked `"source": "remote"`.
 MARKETPLACE_URL=https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/marketplace/plugins.json
 ```
 
-Trigger a sync from the agent (`update_marketplace`), the Integrations page in
-the web UI, or in code:
+Trigger a sync from the agent (`update_marketplace`), the Connections page in
+the companion, or in code:
 
 ```python
 from james.tools.marketplace import sync_remote_catalog, marketplace_status

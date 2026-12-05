@@ -7,8 +7,7 @@
 # with all core + optional (GUI/MCP) dependencies, puts the `james` command on
 # your PATH, and creates desktop + Start Menu shortcuts.
 #
-#   james              # desktop app
-#   james --text       # terminal CLI
+#   james              # desktop companion
 #
 # Flags (only used when you run install.ps1 directly):
 #   -InstallDir path   custom install directory
@@ -194,8 +193,7 @@ if ($WithBrowser) {
 Write-Host ""
 Write-Host "You're all set!" -ForegroundColor Green
 Write-Host "  Open a NEW terminal (so PATH picks up james), then:"
-Write-Host "    james              # desktop app"
-Write-Host "    james --text       # terminal CLI"
+Write-Host "    james              # desktop companion"
 Write-Host ""
 Write-Host "Installed at: $INSTALL_DIR"
 Write-Host "Note: allow microphone access in Windows Settings > Privacy > Microphone for voice mode."

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "james-assistant"
 version = "1.0.0"
-description = "JAMES is a desktop-first LLM assistant with explicit safety boundaries."
+description = "JAMES is a desktop companion: a voice-first LLM assistant with explicit safety boundaries."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -21,9 +21,9 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
-# Core dependencies are enough to run JAMES in text mode with any LLM provider.
-# Everything else is an optional extra so the base install stays light.
-# fastapi/uvicorn power the `james serve` web UI (Phase-3 desktop app v2).
+# Core dependencies run the desktop companion with any LLM provider.
+# Everything else is an optional extra so the base install stays manageable.
+# fastapi/uvicorn still power the embedded settings server used by tests.
 dependencies = [
     "cryptography>=42.0.0",
     "python-dotenv>=1.0.0",
@@ -35,11 +35,13 @@ dependencies = [
     "google-genai>=1.0.0",
     "fastapi>=0.110.0",
     "uvicorn>=0.29.0",
+    "PyQt5>=5.15.0",
+    "Pillow>=10.0.0",
 ]
 
 [project.optional-dependencies]
-# Desktop shell (hosts the `james serve` web UI in a native window + system tray)
-ui = ["PyQt5>=5.15.0", "PyQtWebEngine>=5.15.6"]
+# Extra companion niceties: faster screenshots and global hotkeys.
+ui = ["mss>=9.0.1", "keyboard>=0.13.5"]
 # Model Context Protocol - inherit thousands of community servers
 mcp = ["mcp>=1.2.0"]
 # Document generation and reading
@@ -82,8 +84,8 @@ dev = [
 ]
 # Everything optional
 all = [
-    "PyQt5>=5.15.0",
-    "PyQtWebEngine>=5.15.6",
+    "mss>=9.0.1",
+    "keyboard>=0.13.5",
     "mcp>=1.2.0",
     "python-docx>=1.1.0",
     "python-pptx>=0.6.23",

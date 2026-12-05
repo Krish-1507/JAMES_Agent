@@ -6,8 +6,7 @@
 # Installs JAMES to a stable per-user location (~/james), creates a virtualenv
 # with all core + optional (GUI/MCP) dependencies, and exposes the `james`
 # command on your PATH so you can run it from any terminal:
-#   james              # desktop app
-#   james --text       # terminal CLI
+#   james              # desktop companion
 #
 # Flags (only used when you run install.sh directly):
 #   bash install.sh --with-browser   # Playwright + Chromium
@@ -158,7 +157,6 @@ fi
 echo
 echo "You're all set!"
 echo "  Open a NEW terminal (so PATH picks up james), then:"
-echo "    james              # desktop app"
-echo "    james --text       # terminal CLI"
+echo "    james              # desktop companion"
 echo
 echo "Installed at: $INSTALL_DIR"
