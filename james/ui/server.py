@@ -1,13 +1,12 @@
-"""FastAPI sidecar powering the Phase-3 web UI (``james serve`` / embedded shell).
+"""FastAPI sidecar kept for tests and future integrations.
 
 One :class:`Assistant` runs in a background thread; every event it emits
 (``user``/``thinking``/``reply``/``tool_start``/``tool``/``voice``/...) is
-broadcast to browser clients over Server-Sent Events, and JSON endpoints cover
-turns, approvals, sessions, model switching, settings, voice controls and the
-onboarding wizard.
+broadcast to clients over Server-Sent Events, and JSON endpoints cover turns,
+approvals, sessions, model switching, settings, voice controls and onboarding.
 
-Run standalone with ``python -m james --serve``, embedded by the Qt shell, or
-instantiated directly for tests.
+The desktop companion is the primary UI; this sidecar is no longer launched by
+default but remains importable and fully tested.
 """
 
 from __future__ import annotations
@@ -944,7 +943,7 @@ def run_server(
 
 
 def serve_cli(port: int = 8124) -> int:
-    """Blocking entry for `python -m james --serve`."""
+    """Blocking entry for embedding the sidecar in a script."""
     print(f"JAMES web UI: http://127.0.0.1:{port}/  (Ctrl+C to stop)")
     run_server(port=port, open_browser=True)
     try:

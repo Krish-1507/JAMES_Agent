@@ -71,29 +71,6 @@ def test_agent_history_stays_clean_across_turns() -> None:
     assert history[0]["role"] == "user"
 
 
-# --- Bug 5: dashboard read the dead plaintext history format ----------------
-def test_dashboard_reads_encrypted_history(isolated_workspace: Path) -> None:
-    from james.core.assistant import encrypt_history
-    from james.ui.dashboard import _DashboardHandler
-
-    (settings.assistant.history_file).write_bytes(
-        encrypt_history([{"role": "user", "content": "secret"}])
-    )
-    handler = _DashboardHandler.__new__(_DashboardHandler)
-    assert handler._get_history()["messages"] == [{"role": "user", "content": "secret"}]
-
-
-def test_dashboard_export_uses_encrypted_history(isolated_workspace: Path) -> None:
-    from james.core.assistant import encrypt_history
-    from james.ui.dashboard import _DashboardHandler
-
-    (settings.assistant.history_file).write_bytes(
-        encrypt_history([{"role": "user", "content": "export me"}])
-    )
-    handler = _DashboardHandler.__new__(_DashboardHandler)
-    assert handler._load_history_messages() == [{"role": "user", "content": "export me"}]
-
-
 # --- Bug 6: duplicate stream() definition on FunctionTool -------------------
 def test_function_tool_stream_yields_single_chunk() -> None:
     @tool("tick", "noop", {})

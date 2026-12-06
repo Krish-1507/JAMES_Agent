@@ -4,16 +4,15 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.ps1 | iex"
 #
 # Installs JAMES to a stable per-user location (~\james), creates a virtualenv
-# with all core + optional (GUI/MCP) dependencies, puts the `james` command on
+# with all core + optional (GUI/MCP/voice) dependencies, puts the `james` command on
 # your PATH, and creates desktop + Start Menu shortcuts.
 #
-#   james              # desktop app
-#   james --text       # terminal CLI
+#   james              # desktop companion
 #
 # Flags (only used when you run install.ps1 directly):
 #   -InstallDir path   custom install directory
 #   -WithBrowser       Playwright + Chromium
-#   -WithVoice         STT/TTS engines
+#   -WithVoice         STT/TTS engines (already included by default)
 #   -WithDesktop       pyautogui / clipboard / system control
 #   -WithDocs          Word / PowerPoint / PDF generation
 #   -WithAll           everything optional
@@ -100,9 +99,8 @@ if ($Minimal) {
 } elseif ($WithAll) {
     $extras = "all"
 } else {
-    $extras = "ui,mcp"
+    $extras = "ui,mcp,voice"
     if ($WithBrowser) { $extras += ",browser" }
-    if ($WithVoice)   { $extras += ",voice" }
     if ($WithDesktop) { $extras += ",desktop" }
     if ($WithDocs)    { $extras += ",docs" }
 }
@@ -178,8 +176,9 @@ $hasKey = Select-String -Path .env -Pattern '^[A-Z0-9_]+_API_KEY=.+' -Quiet -Err
 if (-not $hasKey) {
     Write-Host ""
     Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "  One-time setup - paste an API key and press Enter." -ForegroundColor Cyan
-    Write-Host "  JAMES detects the provider from the key format." -ForegroundColor Cyan
+    Write-Host "  One-time setup window will open." -ForegroundColor Cyan
+    Write-Host "  Pick a look (the orb is default), choose your provider and" -ForegroundColor Cyan
+    Write-Host "  model, then paste your API key. Press Finish when done." -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
     & $venvPy -m james --setup
 }
@@ -194,8 +193,7 @@ if ($WithBrowser) {
 Write-Host ""
 Write-Host "You're all set!" -ForegroundColor Green
 Write-Host "  Open a NEW terminal (so PATH picks up james), then:"
-Write-Host "    james              # desktop app"
-Write-Host "    james --text       # terminal CLI"
+Write-Host "    james              # desktop companion"
 Write-Host ""
 Write-Host "Installed at: $INSTALL_DIR"
 Write-Host "Note: allow microphone access in Windows Settings > Privacy > Microphone for voice mode."

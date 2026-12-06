@@ -8,11 +8,14 @@ JAMES is an alpha-stage, desktop-first LLM assistant. It is designed for experim
 
 ## Start safely
 
-1. Install the project and copy `.env.example` to `.env`.
-2. Keep `JAMES_MODE=standard` and `CONFIRM_DANGEROUS_ACTIONS=true`.
-3. Run `james --check`, then `james doctor`.
-4. Start with `james --text` and only enable tools you need. `james` with no
-   arguments opens the desktop shell (Qt window, or browser fallback).
+1. Run the one-command installer from the
+   [README](https://github.com/Krish-1507/JAMES_Agent#install). It creates the
+   virtualenv, installs dependencies, and opens PA's setup window.
+2. In setup, pick a look (the orb is default), choose provider and model, and
+   paste your API key.
+3. Keep `JAMES_MODE=standard` and `CONFIRM_DANGEROUS_ACTIONS=true`.
+4. Run `james --check` and `james doctor`, then start `james` and only enable
+   the tools you need.
 
 The repository [README](https://github.com/Krish-1507/JAMES_Agent#readme) contains installation, provider, configuration, and roadmap guidance.
 
@@ -32,8 +35,8 @@ Phase-4 automation and scale work adds:
 
 - **One-click MCP integrations** — a curated catalog of default MCP servers
   (filesystem, fetch, browser automation, GitHub, Slack, Notion, Gmail,
-  sequential thinking) toggled from the web UI, writing `mcp.json` and
-  hot-reloading tools into the running registry.
+  sequential thinking) toggled from the companion's Connections page, writing
+  `mcp.json` and hot-reloading tools into the running registry.
 - **Windows app automation** — drive the real Microsoft Office applications
   via COM (Outlook email/calendar, Excel cells, Word text, PowerPoint decks)
   with openpyxl/python-docx fallbacks on other platforms, plus desktop
@@ -54,23 +57,17 @@ JAMES is **alpha**. The current hardening baseline includes explicit desktop app
 
 ## Interfaces and model selection
 
-- **Terminal CLI** (`james --text`) uses an OpenCode-style chat UI: ASCII logo,
-  status header, colour-coded message panels, spinner, and styled input.
-- **Desktop shell / web UI** (`james` or `james --serve`): a Qt shell with
-  system-tray support hosts — or falls back to the default browser for — a
-  dependency-free single-page app: streaming chat, live tool activity, model
-  switcher, sessions sidebar, voice controls, settings/tools pages,
-  deny-by-default approval prompts, and an onboarding wizard. Phase-4 adds
-  **Integrations** (one-click MCP servers + cloud registry sync + gateway
-  status), **Recipes** (compose, run now, pause, delete), and gateway send.
+- **Desktop companion** (`james`): a PyQt5 pet + control panel with looks,
+  chat, reminders, scheduled jobs, background agents, skills, connections,
+  memory, focus mode, morning brief, draw overlay and cards, settings, and a
+  first-run setup wizard.
 - **Messaging gateway** (`james --gateway`): run the agent headless and
   bridge Telegram, WhatsApp (Twilio webhook on `/api/gateway/whatsapp`),
   Discord and Slack. Messages become turns; replies go back to the same chat.
-- **Voice** (`james --voice`): turn-based speech-to-speech by default, or
-  full-duplex (`DUPLEX_MODE=gemini_live|openai_realtime|local|auto`) with
-  wake-gated sessions, interruption, and barge-in. See the README
+- **Voice**: turn-based speech-to-speech by default, or full-duplex
+  (`DUPLEX_MODE=gemini_live|openai_realtime|local|auto`) with wake-gated
+  sessions, interruption, and barge-in. See the README
   [full-duplex voice section](https://github.com/Krish-1507/JAMES_Agent#full-duplex-voice-speak-and-listen-at-once).
-- **Model selection** is available in both the terminal and the web UI:
-  `/provider` and `/model` open interactive pickers in the CLI, and the web UI
-  dropdown applies a `provider:model` immediately. Choices persist to `.env`
-  via the shared catalog in `james/llm/catalog.py`.
+- **Model selection** lives in **Settings → Provider/Model**; the choice
+  applies immediately and persists to `.env` via the shared catalog in
+  `james/llm/catalog.py`.

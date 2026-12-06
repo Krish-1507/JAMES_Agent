@@ -11,7 +11,7 @@ import queue
 import re
 import tempfile
 import threading
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -44,7 +44,6 @@ from ..tools.gateway_tools import configure_gateway
 from ..tools.recipes_tools import configure_recipes
 from ..tools.registry import ToolRegistry
 from ..tools.research_tools import configure_research
-from ..ui.cli import create_cli
 from ..voice import build_stt, build_tts
 from .agent import Agent
 from .secrets import load_or_create_secret
@@ -98,6 +97,25 @@ def _session_path(name: str) -> Path:
 console = Console()
 
 
+class _NullCLI:
+    """Silent stand-in for the removed terminal CLI.
+
+    The companion UI drives the assistant through the API now, but the agent
+    still calls these hooks. Keeping them as no-ops means the same code path
+    works headless.
+    """
+
+    @contextmanager
+    def thinking(self, *_args, **_kwargs):
+        yield
+
+    def read_prompt(self, *_args, **_kwargs):
+        raise EOFError
+
+    def __getattr__(self, _name):
+        return lambda *_args, **_kwargs: None
+
+
 def get_logger() -> logging.Logger:
     logging.basicConfig(
         level=getattr(logging, settings.assistant.log_level, logging.INFO),
@@ -120,7 +138,7 @@ class Assistant:
         self._tool_start_hook = None
         self._tool_pending_hook = None
         self.agent = Agent(self.llm, self.registry, confirm=confirm)
-        self.cli = create_cli()
+        self.cli = _NullCLI()
         self.stt = build_stt(settings.voice)
         self.tts = build_tts(settings.voice)
         self.history: list[dict] = []

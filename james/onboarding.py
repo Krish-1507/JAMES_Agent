@@ -155,7 +155,7 @@ def run_onboarding(force: bool = False) -> Path:
     print(f"  [OK] Created {env_path}")
     if api_key and not base_url:
         print("  [OK] API key saved (file is gitignored + chmod 600)")
-    print("  Next: run `james` for the desktop app, or `james --text` for the CLI.")
+    print("  Next: run `james` to launch the desktop companion.")
     print("=" * 60)
     return env_path
 

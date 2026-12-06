@@ -6,19 +6,22 @@
 
 > Status: **alpha**. JAMES is a local, desktop-first LLM assistant for people who want to experiment with agentic workflows. Do not give it unrestricted access to important data or production systems yet.
 
-JAMES can work with files, documents, browser sessions, desktop controls, reminders, memory, and selected system information. It supports cloud LLM providers and OpenAI-compatible local endpoints such as Ollama.
+JAMES can work with files, documents, browser sessions, desktop controls, reminders, memory, and selected system information. It supports cloud LLM providers and OpenAI-compatible local endpoints such as Ollama. The desktop companion is called **PA** (Personal Assistant).
 
 The project’s goal is simple: make a desktop agent that is useful, inspectable, and safe by default—not an assistant that silently takes control of a machine.
 
 ## What works today
 
-- Text and voice interaction, with configurable STT/TTS providers.
-- A professional, OpenCode-style terminal chat UI (`james --text`): ASCII
-  logo, status header, colour-coded message panels, live thinking spinner, and
-  a styled input field.
-- Model selection everywhere — pick provider and model interactively in the
-  terminal (`/provider`, `/model`) and from the web UI dropdown. Choices
-  persist to your `.env`.
+- A desktop companion: an always-on-top character that follows the cursor,
+  speaks, listens, and opens a control panel for chat, reminders, abilities
+  and settings.
+- One JAMES orb: a glassy, animated sphere with small/default sizes, notch
+  mode, game mode, and pinning. Old character ids from previous builds resolve
+  to the JAMES orb automatically.
+- Text and voice interaction, with configurable STT/TTS providers, push-to-talk,
+  wake word, and live conversation.
+- Model selection in the Settings panel — pick provider and model from the
+  catalog or type any id. Choices persist to your `.env`.
 - OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, xAI (Grok), DeepSeek,
   Together, Cerebras, Cohere, and any OpenAI-compatible custom endpoint (Ollama,
   LM Studio, vLLM...).
@@ -32,10 +35,10 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
   `porcupine` (low-power Picovoice), or `none`.
 - **Full-duplex voice** (`DUPLEX_MODE`): simultaneous speak-and-listen with
   interruption (barge-in), wake-gated always-on sessions, and native
-  speech-to-speech with Gemini Live or OpenAI Realtime — or a fully local
+  speech-to-speech with local Haru-4B, Gemini Live, or OpenAI Realtime — or a fully local
   pipeline (VAD + faster-whisper + edge-tts streaming). Typed text stays
   first-class: you can interrupt or steer the conversation with the keyboard
-  from the web UI.
+  from the companion panel.
 - A closed learning loop: skills forged in one session are re-surfaced when
   the same kind of request comes up again, conversation summaries persist to
   long-term memory for cross-session recall, and the marketplace can publish
@@ -53,7 +56,7 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
   JavaScript-only pages.
 - Multimodal input across providers: attach images to any turn for OpenAI,
   Anthropic, and Gemini vision models.
-- **One-click integrations** (web UI → Integrations): a curated catalog of
+- **One-click integrations** (Settings → Connections): a curated catalog of
   default MCP servers — filesystem, fetch, browser automation (Playwright),
   GitHub, Slack, Notion, Gmail, sequential thinking — toggled live without a
   restart; their tools appear in the registry instantly.
@@ -73,69 +76,65 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
   (`update_marketplace` or the Integrations page). Remote plugins still
   require an Ed25519 signature before they can run.
 - Optional offline mode that blocks non-loopback network egress.
-- A browser-based desktop UI (`james` or `james --serve`): a dependency-free
-  single-page app with streaming chat threads, live tool activity, a model
-  switcher, sessions sidebar, voice controls, settings and tools pages,
-  deny-by-default approval prompts, and an onboarding wizard — served by a
-  local FastAPI sidecar and wrapped in a Qt shell (system tray,
-  minimize-to-tray) that falls back to the default browser when Qt is missing.
+- A PyQt5 companion panel with Home, Chats, Reminders, Abilities and Settings
+  pages: chat threads, scheduled background jobs, agents, skills, connections,
+  memory, focus mode, morning brief, diagnostics, updates and a first-run
+  setup wizard.
+- Safe-by-default actions: file edits, commands and app control each have their
+  own switch, dangerous calls still ask for approval, and a dry-run mode shows
+  what would happen without changing anything.
+- PA's data lives under `~/PA` (override with `PA_HOME`): `Data/` for memory,
+  jobs, chats, agents and settings, `Skills/` for `SKILL.md` files. API keys
+  stay in JAMES's `.env`.
 
-## Quick start
+## Install
 
-Requirements: Python 3.10 or newer and Git.
+You only need two things: **Python 3.10+** and **Git**. Install them once, then
+run one command. The installer downloads everything else for you.
 
-### One-command install (recommended)
+### Windows
 
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.sh | bash
+1. Install Python from <https://www.python.org/downloads/> — tick **Add
+   python.exe to PATH**.
+2. Install Git from <https://git-scm.com/download/win>.
+3. Open **PowerShell** (Start → type `PowerShell`) and paste:
 
-# Windows — PowerShell
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.ps1 | iex"
 ```
 
-> The PowerShell one-liner works from **both** PowerShell and Command Prompt
-> (cmd). `irm` / `iex` are PowerShell-only commands, so the `powershell -Command`
-> wrapper is required when you launch it from cmd — running the bare
-> `irm ... | iex` in cmd silently does nothing.
+### macOS / Linux
 
-The installer clones JAMES to a stable location, creates a virtualenv, installs
-everything (auto-downloading dependencies), adds the `james` command to your
-PATH, and creates desktop/start-menu shortcuts. It then launches the one-time
-setup wizard — **paste your API key, press Enter** — JAMES detects the provider
-from the key format and writes a working `.env` for you.
-
-**Open a new terminal**, then:
+Open Terminal and paste:
 
 ```bash
-james              # desktop shell (Qt window, or browser fallback)
-james --serve      # web UI in your default browser (http://127.0.0.1:8124)
-james --text       # terminal CLI
-james --voice      # terminal voice mode
-james --gateway    # headless messaging-gateway mode (Telegram/WhatsApp/Discord/Slack)
-james --setup      # re-run the wizard anytime
+curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.sh | bash
 ```
 
-### Terminal chat (CLI)
+The installer puts JAMES in `~/james`, adds the `james` command, creates a
+shortcut, and opens the setup window once. In setup, choose your provider and
+model, add a Fish Audio/OpenRouter key if you want the default voice, then
+finish. Keys are saved to `.env` (chmod 600); they are never written to PA's
+settings.
 
-`james --text` opens the OpenCode-style chat: it prints the JAMES logo, a status
-bar with the active provider, model, session, and version, then renders each
-turn as a colour-coded panel with a live spinner while JAMES thinks. Tool calls
-stream inline as they execute.
+Then launch it any time:
 
-### Choosing a model
+```bash
+james
+```
 
-- **Terminal:** type `/provider` to switch providers or `/model` to switch the
-  model for the current provider. Both open an interactive picker built from
-  the curated model catalog. `custom` lets you type any id (Ollama, LM Studio,
-  vLLM...).
-- **Desktop app:** pick any `provider:model` from the dropdown; JAMES applies it
-  immediately without a restart.
-- Your choice is written back to `.env` (`LLM_PROVIDER`, `LLM_MODEL`) so it
-  sticks across sessions. The `--provider` / `--model` flags override the
-  current selection for a single run.
+If the terminal says `james` is not found, close it and open a new one.
 
-### Manual install
+### Prefer a download? (no Git needed)
+
+1. Download the ZIP: <https://github.com/Krish-1507/JAMES_Agent/archive/refs/heads/main.zip>
+2. Extract it.
+3. **Windows:** right-click `install.ps1` → **Run with PowerShell**. If Windows
+   blocks it, open PowerShell in that folder and run
+   `powershell -ExecutionPolicy Bypass -File install.ps1`.
+4. **macOS / Linux:** open Terminal in that folder and run `bash install.sh`.
+
+### Manual install (developers)
 
 ```bash
 git clone https://github.com/Krish-1507/JAMES_Agent.git
@@ -143,17 +142,33 @@ cd JAMES_Agent
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e ".[ui,mcp]"
-james --setup      # interactive wizard: paste key, pick voice, writes .env
-james --text
+pip install -e ".[ui,mcp,voice]"
+james
 ```
 
-`--setup` runs a quick wizard. In the express path you paste an API key and
-JAMES detects the provider (OpenAI, Anthropic, Gemini, Groq, OpenRouter, ...)
-and applies its default model — just press Enter to accept. It writes a `.env`
-file (gitignored, chmod 600 on POSIX). It auto-runs on first launch when no
-`.env` exists. If you already have a key, just `cp .env.example .env` and edit
-it instead.
+Setup runs on first launch and configures the model, voice providers and
+safety switches. It does not reopen once finished; change anything later from
+Settings. `james --setup` re-opens the setup window at any time. `james --check` prints
+the active provider and whether a key is configured, and `james doctor` runs
+environment checks.
+
+### Using PA
+
+PA is the desktop companion. The JAMES orb sits above other windows and follows
+the cursor; click it to open the panel. Ask by voice
+(push-to-talk or wake word) or type in the chat tab. The panel also manages
+reminders, scheduled background jobs, agents, skills, connections, memory,
+focus sessions and settings. Right-click the tray icon for quick actions; drag
+the character to move it, or pin it from Settings.
+
+### Choosing a model
+
+- Open **Settings → Provider/Model** and pick any `provider:model` from the
+  catalog; JAMES applies it immediately without a restart. `custom` lets you
+  type any id (Ollama, LM Studio, vLLM...).
+- Your choice is written back to `.env` (`LLM_PROVIDER`, `LLM_MODEL`) so it
+  sticks across sessions. The `--provider` / `--model` flags override the
+  current selection for a single run.
 
 For a local Ollama-compatible endpoint:
 
@@ -174,22 +189,28 @@ python -m pytest -q
 
 ## Voice (speech-to-speech)
 
-The default pipeline is a full speech loop: microphone → STT → LLM → TTS →
-speaker, with wake-word control. Out of the box it uses natural, neural
-Microsoft Edge voices (no API key):
+The default pipeline is a full speech loop: microphone -> STT -> LLM -> TTS ->
+speaker, with wake-word control. Out of the box it uses Fish Audio through
+OpenRouter for both listening and speaking:
 
 ```dotenv
 VOICE_ENABLED=true
-STT_PROVIDER=whisper_local
-TTS_PROVIDER=edge
+OPENROUTER_API_KEY=sk-or-...
+STT_PROVIDER=fish
+TTS_PROVIDER=fish
+FISH_STT_MODEL=fish-audio/transcribe-2-pro:free
+FISH_TTS_MODEL=fish-audio/s3-pro:free
+FISH_VOICE=
 ```
 
-- **TTS**: `edge` (recommended — free, human-like, needs the `[voice]` extra),
-  `pyttsx3` (offline system voices), or premium `openai` / `elevenlabs`
-  (most human, need their API key). Missing `edge-tts` falls back to
-  `pyttsx3`, then text output — JAMES never fails to start.
-- **STT**: `whisper_local` (offline, recommended), `whisper_api`, or `google`.
-- Run `james --voice` to force voice mode, `--text` for text only.
+- **TTS**: `fish` (default, natural), `edge` (free, human-like, no key),
+  `pyttsx3` (offline system voices), or premium `openai` / `elevenlabs`.
+- **STT**: `fish` (default), `whisper_local` (offline), `whisper_api`, `google`.
+- Fish needs an OpenRouter key; without one JAMES falls back to typed input /
+  Edge / Pyttsx3 so it still starts and works.
+- Toggle voice in **Settings -> Voice**; all voice/model/duplex settings are
+  written to `.env` from the panel. Fish transcription can take several
+  seconds, so local Whisper remains a good low-latency fallback.
 
 ```bash
 pip install -e ".[voice]"   # installs whisper + edge-tts + pyttsx3 + pyaudio
@@ -203,17 +224,24 @@ you are still talking. Set `DUPLEX_MODE` to one of:
 
 | Mode | Engine | Requires |
 |---|---|---|
-| `off` | Turn-based loop (default) | — |
-| `auto` | Best available engine | Any LLM key |
-| `gemini_live` | Gemini Live API — true speech-to-speech, server VAD, native function calling | `GEMINI_API_KEY` |
-| `openai_realtime` | OpenAI Realtime API — speech-to-speech over WebSocket, server barge-in | `OPENAI_API_KEY` |
-| `local` | Fully local: VAD segmentation + faster-whisper (falls back to openai-whisper) + edge-tts streaming over ffmpeg, with mic-level barge-in | `ffmpeg` on PATH |
+| `off` | Turn-based loop (default) | none |
+| `auto` | Best available engine | Any configured engine |
+| `haru` | Haru-4B local speech-to-speech, continuous and full-duplex | `pip install haru-speech`, ~12 GB NVIDIA GPU |
+| `gemini_live` | Gemini Live API: speech-to-speech, server VAD, function calling | `GEMINI_API_KEY` |
+| `openai_realtime` | OpenAI Realtime API: speech-to-speech over WebSocket, barge-in | `OPENAI_API_KEY` |
+| `local` | VAD + faster-whisper + edge-tts streaming, mic-level barge-in | `ffmpeg` on PATH |
 
-`auto` picks the first available of `gemini_live` → `openai_realtime` → `local`.
+`auto` picks the first available of `gemini_live` -> `openai_realtime` -> `haru`
+-> `local`. Haru is a research dialogue model, not a tool agent: it does not use
+the JAMES tool registry, so use `local` or a cloud engine when you need tools.
 
 ```dotenv
 DUPLEX_MODE=auto
 WAKE_ENGINE=always            # always | none | porcupine
+HARU_MODEL=higurashi-ai/Haru-4B
+HARU_DEVICE=auto
+HARU_CODEC_BACKEND=auto
+HARU_REFERENCE=                # optional 3-180 s voice clip
 DUPLEX_IDLE_TIMEOUT=30        # seconds of quiet before the session closes
 VAD_THRESHOLD=0.02            # speech sensitivity (0..1 RMS)
 BARGE_IN_THRESHOLD=0.03       # how loudly you must speak to interrupt
@@ -225,23 +253,23 @@ OPENAI_REALTIME_VOICE=alloy
 OPENAI_REALTIME_MODEL=gpt-4o-realtime-preview
 ```
 
-Duplex sessions are **wake-gated**: the controller sits idle until the wake
-word, opens a session on wake, and returns to idle after the idle timeout or a
-spoken exit — so the mic is not continuously transcribed. The web UI shows
+Duplex sessions are **wake-gated** except Haru, which runs continuously:
+the controller sits idle until the wake word, opens a session on wake, and
+returns to idle after the idle timeout or a spoken exit — so the mic is not continuously transcribed. The companion shows
 the live state (idle / listening / transcribing / thinking / speaking),
 a mic level meter, and controls for mute, interrupt, and voice-only mode;
-typed text routes into the live session at any moment. In the terminal,
-`james --voice` runs the same controller with CLI printing.
+typed text routes into the live session at any moment.
 
 Local streaming STT uses faster-whisper when installed (`[voice]` extra now
 ships it) and falls back to openai-whisper. The local engine's function
 calling goes through the normal gated, audited `ToolRegistry`; cloud sessions
 use their native tool-calling protocol with the same registry as the executor.
 
-> Duplex mode needs `VOICE_ENABLED=true` and a wake engine other than `none`
-> to be always-available; with `WAKE_ENGINE=none` the session activates
-> immediately. Voice interactions run the full agent loop, so dangerous
-> actions still require confirmation exactly as they do in text mode.
+> Duplex mode needs `VOICE_ENABLED=true`. Non-Haru sessions need a wake engine
+> other than `none` to stay always-available; with `WAKE_ENGINE=none` they
+> activate immediately. Haru always runs continuously and skips the wake gate.
+> Local/cloud voice interactions run the full agent loop, so dangerous actions
+> still require confirmation exactly as they do for typed messages.
 
 ## Safety model
 
@@ -256,7 +284,7 @@ ENABLE_TRUSTED_EXTERNAL_PLUGINS=false
 ```
 
 - Dangerous calls require confirmation; non-interactive contexts deny them by default.
-- The desktop/web UI shows a deny-by-default approval dialog with redacted arguments for every dangerous call.
+- The companion shows a deny-by-default approval dialog with redacted arguments for every dangerous call.
 - `run_shell_command` and scheduled commands use a small read-only command policy. Arbitrary interpreter flags and mutating utilities are rejected.
 - Agent-controlled paths are bounded to `WORKSPACE_DIR`; deletion uses recoverable workspace trash.
 - Shell, scheduled command, deletion, and plugin execution runs in spawned workers with timeouts.
@@ -384,17 +412,17 @@ Core modules:
 - `james/tools/forge_tools.py` — constrained generated-skill runtime.
 - `james/core/assistant.py` — orchestration, encrypted history, and `switch_model` (live provider/agent rebuild).
 - `james/core/guard.py` — offline egress guard.
-- `james/ui/cli.py` — the OpenCode-style terminal renderer (`JamesCLI`).
-- `james/ui/server.py` — the FastAPI sidecar behind the web UI: JSON API
-  (turns, sessions, model, settings, tools, voice, approvals, onboarding),
-  SSE event broadcast, and static asset serving.
-- `james/ui/shell.py` — the Qt shell hosting the web UI (system tray,
-  minimize-to-tray) with a browser fallback when Qt is missing.
-- `james/ui/web/` — the dependency-free single-page web app.
+- `james/pa/` — the companion: settings, memory, jobs, skills, safety,
+  background agents, cards, pointing, charts, focus and self-improvement.
+- `james/pa/ui/` — the PyQt5 desktop UI: JAMES orb, control panel,
+  draw overlay, cards, list window, ask bar, tray, setup wizard, and app wiring.
+- `james/ui/__init__.py` — `run_ui` entry point that launches the companion.
+- `james/ui/server.py` — the FastAPI sidecar (kept for tests and future
+  integrations): JSON API, SSE events, and static assets.
 - `james/voice/duplex.py` — full-duplex voice: VAD, wake gate, and the
-  `DuplexController` state machine behind the Gemini Live / OpenAI Realtime /
+  `DuplexController` state machine behind the Haru-4B / Gemini Live / OpenAI Realtime /
   local streaming engines (see the full-duplex voice section above).
-- `james/llm/catalog.py` — the shared provider/model catalog used by the CLI pickers, the web UI dropdown, and setup.
+- `james/llm/catalog.py` — the shared provider/model catalog used by the companion Settings panel and setup.
 - `james/sdk/` — the plugin authoring SDK (manifest, validation, scaffolding).
 
 ## Roadmap to v1

@@ -48,6 +48,8 @@ log = logging.getLogger("james")
 GEMINI_SAMPLE_RATE = 16_000
 OPENAI_SAMPLE_RATE = 24_000
 LOCAL_SAMPLE_RATE = 16_000
+HARU_SAMPLE_RATE = 24_000
+HARU_FRAME_SAMPLES = 3200
 _FRAME_MS = 30  # VAD frame size (30 ms works with webrtcvad at 16 kHz)
 
 _VOICE_SYSTEM_HINT = (
@@ -184,10 +186,11 @@ class AudioInput:
         device_index: int | None = None,
         rate: int = LOCAL_SAMPLE_RATE,
         frame_ms: int = _FRAME_MS,
+        frame_samples: int | None = None,
     ):
         self.device_index = device_index
         self.rate = rate
-        self.frame_bytes = rate * frame_ms // 1000 * 2
+        self.frame_bytes = (frame_samples or rate * frame_ms // 1000) * 2
         self._pa = None
         self._stream = None
 
@@ -796,6 +799,166 @@ class OpenAIRealtimeSession(DuplexSession):
 
     def _fire_state(self, state: str) -> None:
         self._fire(self._callbacks.on_state, state)
+
+
+# ---------------------------------------------------------------------------
+# Haru-4B native full-duplex speech-to-speech (local GPU)
+# ---------------------------------------------------------------------------
+
+
+class HaruDuplexSession(DuplexSession):
+    """Haru-4B speech-to-speech. Mic and model run frame-for-frame at 24 kHz.
+
+    Haru is a conversation model, not a tool-calling agent. The optional JAMES
+    tool loop is therefore not available in this mode; use the local or cloud
+    duplex engines when task execution is needed.
+    """
+
+    sample_rate = HARU_SAMPLE_RATE
+
+    def __init__(
+        self,
+        callbacks: DuplexCallbacks,
+        *,
+        model: str = "higurashi-ai/Haru-4B",
+        system_prompt: str = "",
+        reference: str = "",
+        device: str = "auto",
+        codec_backend: str = "auto",
+        input_device: int | None = None,
+    ):
+        self._callbacks = callbacks
+        self._model_id = model
+        self._system_prompt = system_prompt
+        self._reference = reference
+        self._device = device
+        self._codec_backend = codec_backend
+        self._input_device = input_device
+        self._closed = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._speaking = False
+
+    def open(self) -> None:
+        try:
+            import haru  # noqa: F401
+        except ImportError as exc:
+            raise DuplexUnavailableError(
+                "Haru is not installed. Install it with: pip install haru-speech"
+            ) from exc
+        self._closed.clear()
+        self._thread = threading.Thread(target=self._run, name="haru-duplex", daemon=True)
+        self._thread.start()
+
+    def send_audio(self, chunk: bytes) -> None:
+        pass  # Haru owns the mic stream, like the local engine
+
+    def send_text(self, text: str) -> None:
+        self._fire(self._callbacks.on_user_text, text)
+
+    def interrupt(self) -> None:
+        self._speaking = False
+
+    def close(self) -> None:
+        self._closed.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+        self._thread = None
+
+    @property
+    def alive(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def _run(self) -> None:
+        try:
+            import haru
+            import numpy as np
+            import torch
+        except ImportError as exc:  # pragma: no cover - open() already guards
+            self._fire_error(f"Haru import failed: {exc}")
+            return
+
+        mic = AudioInput(
+            device_index=self._input_device,
+            rate=HARU_SAMPLE_RATE,
+            frame_samples=HARU_FRAME_SAMPLES,
+        )
+        try:
+            mic.open()
+        except Exception as exc:
+            self._fire_error(f"Haru mic error: {exc}")
+            return
+
+        try:
+            device = None if self._device in ("", "auto") else self._device
+            dtype = None
+            if device == "cpu" or (device is None and not torch.cuda.is_available()):
+                dtype = torch.float32
+            model = haru.load_model(self._model_id, device=device, dtype=dtype)
+            reference = None
+            if self._reference:
+                from haru.audio import load_audio, prepare_reference
+
+                reference = prepare_reference(load_audio(self._reference))
+            card = self._system_prompt
+            if card:
+                from haru.prompt import card_templates, render_card
+
+                card = render_card(
+                    {
+                        "persona": card,
+                        "name": "JAMES",
+                        "gender": "neutral",
+                        "other_name": "the user",
+                        "relationship": "A helpful desktop companion.",
+                        "situation": "A spoken conversation at the computer.",
+                    },
+                    card_templates()["templates"]["en"],
+                )
+            config = haru.DuplexConfig(codec_backend=self._codec_backend)
+            session = haru.DuplexSession(
+                model,
+                system_prompt=card,
+                reference=reference,
+                config=config,
+            )
+            self._emit_frame(session.start(), np)
+            self._fire_state("listening")
+            while not self._closed.is_set():
+                pcm = mic.read()
+                frame = session.step(np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0)
+                self._emit_frame(frame, np)
+                if frame.done:
+                    break
+        except Exception as exc:
+            if not self._closed.is_set():
+                self._fire_error(f"Haru engine error: {exc}")
+        finally:
+            mic.close()
+            self._closed.set()
+
+    def _emit_frame(self, frame, np) -> None:
+        if frame.text:
+            self._fire(self._callbacks.on_assistant_text, frame.text)
+        audio = np.clip(frame.audio, -1.0, 1.0)
+        speaking = float(np.abs(audio).max()) > 0.002
+        if speaking != self._speaking:
+            self._speaking = speaking
+            self._fire_state("speaking" if speaking else "listening")
+        pcm = (audio * 32767.0).astype(np.int16).tobytes()
+        self._fire(self._callbacks.on_audio, pcm)
+
+    @staticmethod
+    def _fire(cb: Callable | None, *args) -> None:
+        if cb:
+            with suppress(Exception):
+                cb(*args)
+
+    def _fire_state(self, state: str) -> None:
+        self._fire(self._callbacks.on_state, state)
+
+    def _fire_error(self, msg: str) -> None:
+        log.warning("%s", msg)
+        self._fire(self._callbacks.on_error, msg)
 
 
 # ---------------------------------------------------------------------------
@@ -1592,6 +1755,13 @@ def resolve_duplex_mode(voice: VoiceSettings) -> str:
             return "gemini_live"
         if settings.llm.openai_api_key:
             return "openai_realtime"
+        try:
+            import importlib.util
+
+            if importlib.util.find_spec("haru") is not None and getattr(voice, "haru_model", ""):
+                return "haru"
+        except Exception:
+            pass
         return "local"
     return mode
 
@@ -1633,7 +1803,9 @@ def build_duplex(assistant) -> DuplexController:
     tools = registry.schemas()
     if mode in ("openai_realtime",):
         tools = tools[:64]
-    shared_stt = LocalStreamingSTT(settings.voice.streaming_stt_model)
+    # Haru is self-contained speech-to-speech: no wake-gate STT is needed.
+    shared_stt = None if mode == "haru" else LocalStreamingSTT(settings.voice.streaming_stt_model)
+    wake_engine = "none" if mode == "haru" else settings.assistant.wake_engine
 
     def _exec_tool(call_id: str, name: str, args: dict) -> str:
         if is_dangerous_tool_call(name, args) and settings.assistant.confirm_dangerous_actions:
@@ -1694,6 +1866,16 @@ def build_duplex(assistant) -> DuplexController:
                 tools=tools,
                 voice=settings.voice.openai_realtime_voice,
             )
+        if mode == "haru":
+            return HaruDuplexSession(
+                callbacks,
+                model=settings.voice.haru_model,
+                system_prompt=system_prompt,
+                reference=settings.voice.haru_reference,
+                device=settings.voice.haru_device,
+                codec_backend=settings.voice.haru_codec_backend,
+                input_device=settings.voice.mic_device_index,
+            )
         # local
         tts = StreamTTS(
             voice=settings.voice.duplex_edge_voice,
@@ -1718,7 +1900,7 @@ def build_duplex(assistant) -> DuplexController:
         print_assistant=_print_assistant,
         session_factory=_session_factory,
         tool_executor=_exec_tool,
-        wake_engine=settings.assistant.wake_engine,
+        wake_engine=wake_engine,
         wake_word=settings.assistant.wake_word,
         stt=shared_stt,
         mic_device=settings.voice.mic_device_index,
@@ -1726,7 +1908,7 @@ def build_duplex(assistant) -> DuplexController:
         vad_threshold=settings.voice.vad_threshold,
         barge_threshold=settings.voice.barge_in_threshold,
         edge_voice=settings.voice.duplex_edge_voice,
-        idle_timeout=settings.voice.duplex_idle_timeout,
+        idle_timeout=0.0 if mode == "haru" else settings.voice.duplex_idle_timeout,
         tts_fallback=getattr(assistant, "tts", None).speak
         if getattr(assistant, "tts", None)
         else None,

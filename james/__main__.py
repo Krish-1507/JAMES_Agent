@@ -1,4 +1,4 @@
-"""Entry point: `james` (desktop app), `james --text` (CLI), or `python -m james`."""
+"""Entry point: `james` launches the desktop companion."""
 
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ def _ui_available() -> bool:
         return False
 
 
-def _launch_desktop(port: int = 8124) -> int:
+def _launch_desktop(show_setup: bool | None = None) -> int:
     from james.ui import run_ui
 
-    return run_ui(port=port)
+    return run_ui(show_setup=show_setup)
 
 
 def _scaffold_tool(name: str) -> int:
@@ -127,36 +127,18 @@ def _run_gaia_eval(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="james",
-        description="JAMES — your open-source, voice-first assistant.\n\n"
-        "No arguments launches the desktop app. Use --text or --voice for the terminal.",
+        description="JAMES — your open-source, voice-first desktop companion.\n\n"
+        "No arguments launches the companion.",
     )
     parser.add_argument("--version", action="version", version=f"james {__version__}")
     parser.add_argument(
-        "--text",
-        action="store_true",
-        help="Run the terminal CLI in text-only mode (no microphone).",
-    )
-    parser.add_argument("--voice", action="store_true", help="Run the terminal CLI in voice mode.")
-    parser.add_argument(
-        "--ui", action="store_true", help="Force the desktop app (default when no mode is given)."
-    )
-    parser.add_argument(
-        "--serve", action="store_true", help="Run the web UI in the browser (no Qt shell)."
-    )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=8124,
-        help="Port for --serve and the desktop app (default 8124).",
+        "--ui", action="store_true", help="Launch the desktop companion (the default)."
     )
     parser.add_argument("--provider", help=f"Override LLM_PROVIDER ({PROVIDER_HELP}).")
     parser.add_argument("--model", help="Override the model id.")
     parser.add_argument("--check", action="store_true", help="Validate configuration and exit.")
     parser.add_argument(
         "--new-tool", metavar="NAME", help="Scaffold a new plugin tool file in ./plugins/."
-    )
-    parser.add_argument(
-        "--web-dashboard", action="store_true", help="Launch the web-based dashboard."
     )
     parser.add_argument("--eval", metavar="SUITE", help="Run a benchmark suite: gaia or smoke.")
     parser.add_argument(
@@ -225,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         return _scaffold_tool(args.new_tool)
 
     if args.setup:
+        if _ui_available():
+            return _launch_desktop(show_setup=True)
         from .onboarding import setup_cmd
 
         return setup_cmd()
@@ -236,36 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         settings.llm.provider = args.provider.lower()
     if args.model:
         settings.llm.model = args.model
-    if args.text:
-        settings.voice.enabled = False
-        settings.voice.stt_provider = "none"
-    if args.voice:
-        settings.voice.enabled = True
-        settings.voice.stt_provider = settings.voice.stt_provider or "whisper_local"
     if args.gateway:
         settings.voice.enabled = False
         settings.voice.stt_provider = "none"
         settings.gateway.enabled = True
-
-    if args.web_dashboard:
-        from james.ui.dashboard import start_dashboard
-
-        start_dashboard()
-        print("Dashboard running on http://127.0.0.1:8123")
-        print("Press Ctrl+C to stop.")
-        try:
-            while True:
-                import time
-
-                time.sleep(1)
-        except KeyboardInterrupt:
-            print("\nDashboard stopped.")
-            return 0
-
-    if args.serve:
-        from .ui.server import serve_cli
-
-        return serve_cli(port=args.port)
 
     if args.eval:
         from james.evaluation import Evaluator
@@ -320,34 +278,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"    Release notes: {result.get('release_url', '')}")
         return 1
 
-    # Desktop app is the default experience. --ui forces it; if PyQt5 is not
-    # installed we fall back to the text CLI with a helpful hint. Other explicit
-    # actions (--check, --eval, --web-dashboard, ...) always take priority.
-    want_desktop = args.ui or not (
-        args.text
-        or args.voice
-        or args.check
-        or args.eval
-        or args.web_dashboard
-        or args.session
-        or args.offline
-        or args.gateway
-        or args.update_check
-        or args.update
-    )
-    if want_desktop and _ui_available():
-        return _launch_desktop(port=args.port)
-
-    if want_desktop:
-        print(
-            "\n[!] The desktop app needs PyQt5, which is not installed.\n"
-            "    Install it with:  pip install 'james-assistant[ui]'\n"
-            "    Then run `james` again. Starting text mode instead.\n"
-        )
-
-    print_banner()
-
     if args.check:
+        print_banner()
         keys = {
             "provider": settings.llm.provider,
             "model": settings.llm.model,
@@ -364,28 +296,6 @@ def main(argv: list[str] | None = None) -> int:
                 "\n[!] No API key set for the selected provider. Copy .env.example to .env and fill it in."
             )
         return 0
-
-    if not settings.llm.api_key:
-        from .onboarding import env_exists, run_onboarding
-
-        if not env_exists():
-            print(
-                "\n[!] No .env found and no API key configured.\n"
-                "    This looks like a first run — let's set you up."
-            )
-            try:
-                run_onboarding()
-            except (EOFError, KeyboardInterrupt):
-                print("\nSetup cancelled. Run `james --setup` anytime.")
-                return 0
-        else:
-            print(
-                "\n[!] No API key configured for provider "
-                f"'{settings.llm.provider}'.\n"
-                "    Edit your .env and set the relevant key, or use a local model "
-                "(LLM_PROVIDER=custom). Run `james --setup` to re-run the wizard."
-            )
-        return 1
 
     if args.offline:
         settings.assistant.offline_mode = True
@@ -422,13 +332,20 @@ def main(argv: list[str] | None = None) -> int:
             recipe_engine.stop()
             scheduler.stop()
 
-    try:
-        assistant = Assistant(session=args.session)
-        assistant.run()
-    except KeyboardInterrupt:
-        print("\nGoodbye.")
-        return 0
-    return 0
+    if not _ui_available():
+        print(
+            "\n[!] The desktop companion needs PyQt5, which is not installed.\n"
+            "    Install it with:  pip install 'james-assistant[ui]'\n"
+            "    Then run `james` again.\n"
+        )
+        return 1
+
+    if not settings.llm.api_key:
+        print(
+            "[!] No API key configured yet — the companion will open, finish setup there."
+        )
+
+    return _launch_desktop()
 
 
 if __name__ == "__main__":

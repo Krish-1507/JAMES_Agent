@@ -1,18 +1,15 @@
-.PHONY: install dev run text ui check lint test new-tool clean format doctor
+.PHONY: install dev run ui check lint test new-tool clean format doctor
 
 install:
-	pip install -e .
+	pip install -e ".[ui,mcp,voice]"
 
 dev:
-	pip install -e ".[dev,ui,mcp]"
+	pip install -e ".[dev,ui,mcp,voice]"
 	pip install playwright
 	playwright install chromium
 
 run:
 	james
-
-text:
-	james --text
 
 ui:
 	james --ui

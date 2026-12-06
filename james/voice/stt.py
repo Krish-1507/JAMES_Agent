@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import base64
 import tempfile
 from typing import TYPE_CHECKING
 
@@ -39,6 +40,43 @@ class GoogleSTT(STTProvider):
             return ""
         except sr.RequestError:
             return ""
+
+
+class FishAudioSTT(STTProvider):
+    """Fish Audio transcription through OpenRouter's speech-to-text endpoint."""
+
+    URL = "https://openrouter.ai/api/v1/audio/transcriptions"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "fish-audio/transcribe-2-pro:free",
+        mic_index=None,
+    ):
+        self.api_key = api_key
+        self.model = model
+        self.mic_index = mic_index
+
+    def listen(self) -> str:
+        audio = _record(self.mic_index)
+        if not audio:
+            return ""
+        import requests
+
+        response = requests.post(
+            self.URL,
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            json={
+                "model": self.model,
+                "input_audio": {
+                    "data": base64.b64encode(audio.get_wav_data()).decode("ascii"),
+                    "format": "wav",
+                },
+            },
+            timeout=60,
+        )
+        response.raise_for_status()
+        return str(response.json().get("text") or "").strip()
 
 
 class WhisperApiSTT(STTProvider):
@@ -119,6 +157,10 @@ def build_stt(cfg: VoiceSettings) -> STTProvider:
     if cfg.stt_provider == "none" or not cfg.enabled:
         return TextSTT()
     try:
+        if cfg.stt_provider == "fish":
+            if not cfg.openrouter_api_key:
+                return TextSTT()
+            return FishAudioSTT(cfg.openrouter_api_key, cfg.fish_stt_model, cfg.mic_device_index)
         if cfg.stt_provider == "whisper_api":
             return WhisperApiSTT(cfg.whisper_api_key, cfg.mic_device_index)
         if cfg.stt_provider == "whisper_local":

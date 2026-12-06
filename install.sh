@@ -4,14 +4,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install.sh | bash
 #
 # Installs JAMES to a stable per-user location (~/james), creates a virtualenv
-# with all core + optional (GUI/MCP) dependencies, and exposes the `james`
+# with all core + optional (GUI/MCP/voice) dependencies, and exposes the `james`
 # command on your PATH so you can run it from any terminal:
-#   james              # desktop app
-#   james --text       # terminal CLI
+#   james              # desktop companion
 #
 # Flags (only used when you run install.sh directly):
 #   bash install.sh --with-browser   # Playwright + Chromium
-#   bash install.sh --with-voice     # STT/TTS engines
+#   bash install.sh --with-voice     # STT/TTS engines (already included by default)
 #   bash install.sh --with-desktop   # pyautogui / clipboard / system control
 #   bash install.sh --with-docs      # Word / PowerPoint / PDF generation
 #   bash install.sh --with-mcp       # MCP client (on by default)
@@ -64,14 +63,14 @@ fi
 echo "• Using Python $ver"
 
 # --- translate flags into an extras list ------------------------------------
-EXTRAS="ui,mcp"
+EXTRAS="ui,mcp,voice"
 WITH_BROWSER=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --minimal)      EXTRAS="" ;;
     --with-mcp)     EXTRAS="${EXTRAS:+$EXTRAS,}mcp" ;;
     --with-browser) EXTRAS="${EXTRAS:+$EXTRAS,}browser"; WITH_BROWSER=1 ;;
-    --with-voice)   EXTRAS="${EXTRAS:+$EXTRAS,}voice" ;;
+    --with-voice)   : ;;
     --with-desktop) EXTRAS="${EXTRAS:+$EXTRAS,}desktop" ;;
     --with-docs)    EXTRAS="${EXTRAS:+$EXTRAS,}docs" ;;
     --with-all)     EXTRAS="all" ;;
@@ -142,8 +141,9 @@ fi
 if ! grep -Eq '^[A-Z0-9_]+_API_KEY=.+' .env 2>/dev/null; then
   echo
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  echo "  One-time setup — paste an API key and"
-  echo "  press Enter; JAMES detects the provider."
+  echo "  One-time setup window will open."
+  echo "  Pick a look (the orb is default), choose your provider"
+  echo "  and model, then paste your API key. Press Finish."
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   python -m james --setup || true
 fi
@@ -158,7 +158,6 @@ fi
 echo
 echo "You're all set!"
 echo "  Open a NEW terminal (so PATH picks up james), then:"
-echo "    james              # desktop app"
-echo "    james --text       # terminal CLI"
+echo "    james              # desktop companion"
 echo
 echo "Installed at: $INSTALL_DIR"
