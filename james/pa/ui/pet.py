@@ -11,14 +11,7 @@ from __future__ import annotations
 import math
 
 from PyQt5.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import (
-    QFont,
-    QLinearGradient,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QRadialGradient,
-)
+from PyQt5.QtGui import QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PyQt5.QtWidgets import QApplication, QWidget
 
 from ..looks import Look
@@ -214,17 +207,65 @@ class PetWindow(QWidget):
         p.setBrush(glow)
         p.drawEllipse(QPointF(cx, cy), rect.width() * 0.7, rect.height() * 0.7)
 
-        if self.look.kind == "globe":
-            self._paint_globe(p, rect, pal, accent)
-        elif self.look.kind == "blob":
-            self._paint_blob(p, rect, pal, accent)
-        elif self.look.kind == "robot":
-            self._paint_robot(p, rect, pal, accent)
-        else:
-            self._paint_person(p, rect, pal, accent)
+        self._paint_james(p, rect, pal, accent)
 
         if self.state == "thinking":
             self._paint_thinking(p, rect, accent)
+
+    def _paint_james(self, p: QPainter, rect: QRectF, pal, accent) -> None:
+        radius = min(rect.width(), rect.height()) * 0.40
+        center = QPointF(rect.center().x(), rect.center().y() + 2)
+        pulse = self.mouth_level if self.state == "speaking" else 0.0
+        glow = 0.5 + 0.5 * math.sin(self.phase * 1.7)
+
+        for i, tilt in enumerate((0.30, 0.48, 0.20)):
+            p.save()
+            p.translate(center)
+            p.rotate(self.phase * (22 + i * 13) + i * 62)
+            p.setPen(QPen(color(accent, 38 + int(42 * glow)), 1.1 + i * 0.25))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(QRectF(-radius * 1.16, -radius * tilt, radius * 2.32, radius * tilt * 2))
+            p.restore()
+
+        shell = QRadialGradient(center, radius)
+        shell.setColorAt(0.0, color(pal[3], 250))
+        shell.setColorAt(0.38, color(pal[1], 230))
+        shell.setColorAt(0.78, color(pal[2], 245))
+        shell.setColorAt(1.0, color(pal[2], 225))
+        p.setBrush(shell)
+        p.setPen(QPen(color(pal[0], 170), 1.3))
+        p.drawEllipse(center, radius, radius)
+
+        halo = QRadialGradient(center, radius * (0.72 + 0.08 * pulse))
+        halo.setColorAt(0.0, color(pal[0], 235))
+        halo.setColorAt(0.35, color(accent, 140 + int(70 * pulse)))
+        halo.setColorAt(1.0, color(accent, 0))
+        p.setBrush(halo)
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(center, radius * (0.72 + 0.08 * pulse), radius * (0.72 + 0.08 * pulse))
+
+        core = radius * (0.20 + 0.05 * pulse)
+        p.setBrush(color("#ffffff", 245))
+        p.drawEllipse(center, core, core)
+        p.setBrush(color(accent, 90))
+        p.drawEllipse(center, core * 1.9, core * 1.9)
+
+        for i in range(16):
+            angle = self.phase * 0.75 + i * (math.tau / 16)
+            orbit = radius * (0.62 + 0.18 * abs(math.sin(self.phase * 0.6 + i)))
+            x = center.x() + math.cos(angle) * orbit
+            y = center.y() + math.sin(angle) * orbit * 0.72
+            size = 1.6 + (i % 3) * 0.6
+            p.setBrush(color(pal[0], 150 if i % 2 else 235))
+            p.setPen(Qt.NoPen)
+            p.drawEllipse(QPointF(x, y), size, size)
+
+        p.setBrush(color("#ffffff", 105))
+        p.drawEllipse(
+            QPointF(center.x() - radius * 0.30, center.y() - radius * 0.34),
+            radius * 0.16,
+            radius * 0.10,
+        )
 
     def _paint_globe(self, p: QPainter, rect: QRectF, pal, accent) -> None:
         radius = min(rect.width(), rect.height()) * 0.40

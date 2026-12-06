@@ -10,10 +10,8 @@ the user's ``.env`` so a model choice survives across sessions.
 
 from __future__ import annotations
 
-import os
-from contextlib import suppress
-
 from ..config import PROJECT_ROOT
+from ..env_file import write_env
 
 # The providers JAMES can talk to out of the box.
 PROVIDERS = [
@@ -128,6 +126,15 @@ PROVIDER_MODELS: dict[str, list[str] | None] = {
     "custom": None,
 }
 
+# Common local OpenAI-compatible servers. ``custom`` + one of these URLs is
+# all a local model needs; the model id is discovered from /models.
+LOCAL_RUNTIMES = {
+    "ollama": {"label": "Ollama", "base_url": "http://localhost:11434/v1"},
+    "lmstudio": {"label": "LM Studio", "base_url": "http://localhost:1234/v1"},
+    "vllm": {"label": "vLLM", "base_url": "http://localhost:8000/v1"},
+    "llamacpp": {"label": "llama.cpp", "base_url": "http://localhost:8080/v1"},
+}
+
 
 def default_model(provider: str) -> str:
     """The model JAMES uses for a provider when none is chosen."""
@@ -142,28 +149,6 @@ def model_choices(provider: str) -> list[str]:
 def save_llm_config(provider: str, model: str) -> None:
     """Persist ``LLM_PROVIDER`` / ``LLM_MODEL`` to the user's ``.env``.
 
-    Updates existing lines in place when present; appends otherwise. Never
-    writes secrets — only the two provider/model keys.
+    Never writes secrets — only the two provider/model keys.
     """
-    env_path = PROJECT_ROOT / ".env"
-    replacements = {"LLM_PROVIDER": provider, "LLM_MODEL": model}
-
-    if env_path.exists():
-        lines = env_path.read_text(encoding="utf-8").splitlines()
-        rendered: list[str] = []
-        for key, value in replacements.items():
-            rendered.append(f"{key}={value}")
-        for line in lines:
-            stripped = line.strip()
-            key = stripped.partition("=")[0].strip()
-            if key in replacements:
-                continue
-            rendered.append(line)
-        body = "\n".join(rendered) + "\n"
-    else:
-        env_path.parent.mkdir(parents=True, exist_ok=True)
-        body = "\n".join(f"{k}={v}" for k, v in replacements.items()) + "\n"
-
-    env_path.write_text(body, encoding="utf-8")
-    with suppress(Exception):
-        os.chmod(env_path, 0o600)
+    write_env({"LLM_PROVIDER": provider, "LLM_MODEL": model}, PROJECT_ROOT / ".env")

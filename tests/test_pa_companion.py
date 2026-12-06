@@ -193,14 +193,15 @@ def test_timedelta_is_local_safe() -> None:
 
 
 # --- looks -----------------------------------------------------------------
-def test_all_eight_looks_resolve_and_orb_is_default() -> None:
+def test_single_james_look_is_default_and_old_ids_resolve() -> None:
     from james.pa import looks
 
-    assert len(looks.LOOKS) == 8
-    assert looks.get_look(None).id == looks.DEFAULT_LOOK == "jarvis"
-    assert looks.get_look("jarvis").kind == "globe"
-    assert looks.get_look("orb").id == "jarvis"
-    assert looks.find_look_by_name("orb").id == "jarvis"
+    assert len(looks.LOOKS) == 1
+    assert looks.get_look(None).id == looks.DEFAULT_LOOK == "james"
+    assert looks.get_look("james").kind == "james"
+    for old in ("jarvis", "orb", "sphere", "pixel", "anime"):
+        assert looks.get_look(old).id == "james"
+        assert looks.find_look_by_name(old).id == "james"
     for look in looks.LOOKS:
         assert looks.get_look(look.id) is look
 
@@ -230,13 +231,23 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
     calls: list[tuple] = []
     monkeypatch.setattr(panel_mod, "update", lambda **kwargs: calls.append(("update", kwargs)))
     monkeypatch.setattr(panel_mod, "choose_main_model", lambda *args: calls.append(("model", args)))
+    monkeypatch.setattr(
+        panel_mod,
+        "save_voice_config",
+        lambda **kwargs: calls.append(("voice", kwargs)),
+    )
+    monkeypatch.setattr(
+        panel_mod,
+        "save_env_values",
+        lambda values: calls.append(("env", values)),
+    )
 
     def fail(*args):
         raise ValueError("read-only env")
 
     monkeypatch.setattr(panel_mod, "save_api_key", fail)
+    blank = SimpleNamespace(text=lambda: "")
     fake = SimpleNamespace(
-        look_combo=SimpleNamespace(currentData=lambda: "jarvis"),
         size_combo=SimpleNamespace(currentData=lambda: "default"),
         user_edit=SimpleNamespace(text=lambda: "Krish"),
         name_edit=SimpleNamespace(text=lambda: "PA"),
@@ -245,6 +256,17 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
         stt_combo=SimpleNamespace(currentData=lambda: "google"),
         tts_combo=SimpleNamespace(currentData=lambda: "edge"),
         voice_edit=SimpleNamespace(text=lambda: "en-US-GuyNeural"),
+        fish_tts_model_edit=blank,
+        fish_stt_model_edit=blank,
+        openrouter_key_edit=blank,
+        duplex_combo=SimpleNamespace(currentData=lambda: "off"),
+        haru_model_edit=SimpleNamespace(text=lambda: "higurashi-ai/Haru-4B"),
+        haru_reference_edit=blank,
+        haru_device_combo=SimpleNamespace(currentText=lambda: "auto"),
+        haru_codec_combo=SimpleNamespace(currentText=lambda: "auto"),
+        mic_spin=SimpleNamespace(value=lambda: -1),
+        speaker_spin=SimpleNamespace(value=lambda: -1),
+        idle_spin=SimpleNamespace(value=lambda: 30),
         actions_check=SimpleNamespace(isChecked=lambda: False),
         app_check=SimpleNamespace(isChecked=lambda: False),
         learn_check=SimpleNamespace(isChecked=lambda: True),
@@ -253,9 +275,12 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
         provider_combo=SimpleNamespace(currentData=lambda: "openai"),
         model_combo=SimpleNamespace(currentText=lambda: "gpt-test"),
         key_edit=SimpleNamespace(text=lambda: "sk-test", clear=lambda: calls.append(("clear",))),
+        base_url_edit=blank,
+        custom_key_edit=blank,
         companion=SimpleNamespace(apply_permissions=lambda: calls.append(("permissions",))),
         settings_saved=SimpleNamespace(emit=lambda: calls.append(("saved",))),
         _toast=lambda message: calls.append(("toast", message)),
+        _refresh_settings=lambda: calls.append(("refresh_settings",)),
         _refresh_home=lambda: calls.append(("refresh",)),
     )
     panel_mod.PanelWindow._save_settings(fake)
@@ -265,6 +290,8 @@ def test_panel_settings_reports_key_failure(monkeypatch: pytest.MonkeyPatch) -> 
     assert saved["stt_provider"] == "google"
     assert saved["tts_provider"] == "edge"
     assert saved["voice_id"] == "en-US-GuyNeural"
+    voice = next(call[1] for call in calls if call[0] == "voice")
+    assert voice["edge_voice"] == "en-US-GuyNeural"
     toasts = [call[1] for call in calls if call[0] == "toast"]
     assert len(toasts) == 1 and "read-only env" in toasts[0]
 
@@ -279,9 +306,12 @@ def test_voice_transcripts_are_handled_once() -> None:
     assert seen == ["hello"]
 
 
-def test_onboarding_applies_voice_settings(pa_home: Path) -> None:
+def test_onboarding_applies_voice_settings(
+    pa_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from james.pa.onboarding import SetupGuide
 
+    monkeypatch.setattr("james.pa.models.save_voice_config", lambda **kwargs: None)
     SetupGuide().apply(
         {
             "look": "jarvis",

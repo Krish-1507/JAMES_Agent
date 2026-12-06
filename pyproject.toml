@@ -73,6 +73,8 @@ voice = [
     "faster-whisper>=1.0.0",
     "webrtcvad>=0.0.11",
 ]
+# Haru-4B local full-duplex speech-to-speech (needs an NVIDIA GPU with ~12 GB)
+haru = ["haru-speech>=0.1.1"]
 # Long-term semantic memory (RAG)
 memory = ["sentence-transformers>=2.2.0", "numpy>=1.24.0"]
 # Development / contributor tooling

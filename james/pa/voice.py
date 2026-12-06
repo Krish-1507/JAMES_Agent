@@ -19,12 +19,14 @@ from .config import load_settings
 from .looks import get_look
 
 STT_PROVIDERS = [
+    ("fish", "Fish Audio (OpenRouter)"),
     ("whisper_local", "Local Whisper"),
     ("whisper_api", "OpenAI Whisper API"),
     ("google", "Google Speech"),
     ("none", "Type only"),
 ]
 TTS_PROVIDERS = [
+    ("fish", "Fish Audio (OpenRouter)"),
     ("edge", "Edge voices"),
     ("pyttsx3", "System voice"),
     ("openai", "OpenAI"),
@@ -49,7 +51,10 @@ class VoiceController:
         cfg = load_settings()
         look = get_look(cfg.look)
         settings.tts_provider = cfg.tts_provider or settings.tts_provider
-        settings.edge_voice = cfg.voice_id or look.voice
+        if settings.tts_provider == "fish":
+            settings.fish_voice = cfg.voice_id or settings.fish_voice
+        else:
+            settings.edge_voice = cfg.voice_id or look.voice
         return settings
 
     def tts(self):

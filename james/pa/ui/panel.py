@@ -34,9 +34,18 @@ from ..config import load_settings, pa_home, update
 from ..connections import connection_store
 from ..diagnostics import write_report
 from ..jobs import AGENT_TYPES, job_store
-from ..looks import LOOKS, get_look
+from ..looks import get_look
 from ..memory import memory_store
-from ..models import catalog, choose_main_model, save_api_key
+from ..models import (
+    LOCAL_RUNTIMES,
+    catalog,
+    choose_main_model,
+    discover_models,
+    james_settings,
+    save_api_key,
+    save_env_values,
+    save_voice_config,
+)
 from ..skills import list_skills, read_skill, save_skill
 from ..store import fmt_when, now_ms
 from ..updates import check as check_updates
@@ -716,16 +725,14 @@ class PanelWindow(QWidget):
         form.setContentsMargins(4, 4, 8, 4)
         form.setSpacing(8)
 
-        self.look_combo = QComboBox()
-        for look in LOOKS:
-            self.look_combo.addItem(look.name, look.id)
         self.size_combo = QComboBox()
         for size in ("default", "small", "cursor"):
             self.size_combo.addItem(size, size)
         self.user_edit = QLineEdit()
         self.name_edit = QLineEdit()
-        self.speak_check = QCheckBox("Speak replies")
+
         self.voice_check = QCheckBox("Voice enabled")
+        self.speak_check = QCheckBox("Speak replies")
         self.stt_combo = QComboBox()
         for value, label in STT_PROVIDERS:
             self.stt_combo.addItem(label, value)
@@ -733,7 +740,67 @@ class PanelWindow(QWidget):
         for value, label in TTS_PROVIDERS:
             self.tts_combo.addItem(label, value)
         self.voice_edit = QLineEdit()
-        self.voice_edit.setPlaceholderText("Edge voice, e.g. en-US-AriaNeural")
+        self.voice_edit.setPlaceholderText("Fish voice id or Edge voice; blank uses the default")
+        self.fish_tts_model_edit = QLineEdit()
+        self.fish_stt_model_edit = QLineEdit()
+        self.openrouter_key_edit = QLineEdit()
+        self.openrouter_key_edit.setEchoMode(QLineEdit.Password)
+        self.openrouter_key_edit.setPlaceholderText("Leave blank to keep the current key")
+
+        self.duplex_combo = QComboBox()
+        for value, label in (
+            ("off", "Turn-based only"),
+            ("auto", "Auto"),
+            ("haru", "Haru-4B (local, recommended)"),
+            ("local", "Local pipeline"),
+            ("gemini_live", "Gemini Live"),
+            ("openai_realtime", "OpenAI Realtime"),
+        ):
+            self.duplex_combo.addItem(label, value)
+        self.haru_model_edit = QLineEdit()
+        self.haru_reference_edit = QLineEdit()
+        self.haru_reference_edit.setPlaceholderText("Optional 3-180 s voice clip")
+        self.haru_device_combo = QComboBox()
+        self.haru_device_combo.setEditable(True)
+        for value in ("auto", "cuda", "cpu", "mps"):
+            self.haru_device_combo.addItem(value, value)
+        self.haru_codec_combo = QComboBox()
+        for value in ("auto", "torch", "triton"):
+            self.haru_codec_combo.addItem(value, value)
+        self.mic_spin = QSpinBox()
+        self.mic_spin.setRange(-1, 64)
+        self.mic_spin.setSpecialValueText("default")
+        self.speaker_spin = QSpinBox()
+        self.speaker_spin.setRange(-1, 64)
+        self.speaker_spin.setSpecialValueText("default")
+        self.idle_spin = QSpinBox()
+        self.idle_spin.setRange(0, 600)
+        self.idle_spin.setSuffix(" s")
+
+        self.provider_combo = QComboBox()
+        self.model_combo = QComboBox()
+        self.key_edit = QLineEdit()
+        self.key_edit.setEchoMode(QLineEdit.Password)
+        self.key_edit.setPlaceholderText("Leave blank to keep the current key")
+        self.base_url_edit = QLineEdit()
+        self.base_url_edit.setPlaceholderText("http://localhost:11434/v1")
+        self.custom_key_edit = QLineEdit()
+        self.custom_key_edit.setEchoMode(QLineEdit.Password)
+        self.custom_key_edit.setPlaceholderText("Usually blank for local servers")
+        self.runtime_combo = QComboBox()
+        self.runtime_combo.addItem("Choose local runtime...", "")
+        for runtime_id, runtime in LOCAL_RUNTIMES.items():
+            self.runtime_combo.addItem(runtime["label"], runtime_id)
+        self.runtime_combo.currentIndexChanged.connect(self._runtime_changed)
+        self.fetch_btn = QPushButton("Fetch models")
+        self.fetch_btn.clicked.connect(self._fetch_models)
+        self.provider_combo.currentIndexChanged.connect(self._provider_changed)
+        model_row = QHBoxLayout()
+        model_row.addWidget(self.model_combo, 1)
+        model_row.addWidget(self.fetch_btn)
+        model_holder = QWidget()
+        model_holder.setLayout(model_row)
+
         self.actions_check = QCheckBox("Allow file edits and commands")
         self.app_check = QCheckBox("Allow app control (clicking and typing)")
         self.learn_check = QCheckBox("Learn skills from chats")
@@ -742,30 +809,41 @@ class PanelWindow(QWidget):
         self.focus_spin.setRange(5, 240)
         self.focus_spin.setSuffix(" min")
 
-        self.provider_combo = QComboBox()
-        self.model_combo = QComboBox()
-        self.key_edit = QLineEdit()
-        self.key_edit.setEchoMode(QLineEdit.Password)
-        self.key_edit.setPlaceholderText("Leave blank to keep the current key")
-        self.provider_combo.currentIndexChanged.connect(self._provider_changed)
-
-        form.addRow("Look", self.look_combo)
+        form.addRow(_section("Appearance"))
         form.addRow("Size", self.size_combo)
         form.addRow("Your name", self.user_edit)
         form.addRow("Companion name", self.name_edit)
+        form.addRow(_section("Voice"))
         form.addRow("", self.voice_check)
         form.addRow("", self.speak_check)
         form.addRow("Listen with", self.stt_combo)
         form.addRow("Speak with", self.tts_combo)
-        form.addRow("Edge voice", self.voice_edit)
+        form.addRow("Voice", self.voice_edit)
+        form.addRow("Fish TTS model", self.fish_tts_model_edit)
+        form.addRow("Fish STT model", self.fish_stt_model_edit)
+        form.addRow("OpenRouter key", self.openrouter_key_edit)
+        form.addRow(_section("Full-duplex"))
+        form.addRow("Engine", self.duplex_combo)
+        form.addRow("Haru model", self.haru_model_edit)
+        form.addRow("Haru voice clip", self.haru_reference_edit)
+        form.addRow("Haru device", self.haru_device_combo)
+        form.addRow("Haru codec", self.haru_codec_combo)
+        form.addRow("Microphone", self.mic_spin)
+        form.addRow("Speaker", self.speaker_spin)
+        form.addRow("Idle timeout", self.idle_spin)
+        form.addRow(_section("Model (.env)"))
+        form.addRow("Provider", self.provider_combo)
+        form.addRow("Model", model_holder)
+        form.addRow("API key", self.key_edit)
+        form.addRow("Local runtime", self.runtime_combo)
+        form.addRow("Custom base URL", self.base_url_edit)
+        form.addRow("Custom key", self.custom_key_edit)
+        form.addRow(_section("Safety"))
         form.addRow("", self.actions_check)
         form.addRow("", self.app_check)
         form.addRow("", self.learn_check)
         form.addRow("", self.morning_check)
         form.addRow("Focus length", self.focus_spin)
-        form.addRow("Provider", self.provider_combo)
-        form.addRow("Model", self.model_combo)
-        form.addRow("API key", self.key_edit)
 
         save_btn = QPushButton("Save settings")
         save_btn.setObjectName("accent")
@@ -794,7 +872,7 @@ class PanelWindow(QWidget):
 
     def _refresh_settings(self) -> None:
         cfg = load_settings()
-        self.look_combo.setCurrentIndex(max(0, self.look_combo.findData(cfg.look)))
+        voice = james_settings().voice
         self.size_combo.setCurrentIndex(max(0, self.size_combo.findData(cfg.size)))
         self.user_edit.setText(cfg.user_name)
         self.name_edit.setText(cfg.companion_name)
@@ -803,11 +881,26 @@ class PanelWindow(QWidget):
         self.stt_combo.setCurrentIndex(max(0, self.stt_combo.findData(cfg.stt_provider)))
         self.tts_combo.setCurrentIndex(max(0, self.tts_combo.findData(cfg.tts_provider)))
         self.voice_edit.setText(cfg.voice_id)
+        self.fish_tts_model_edit.setText(voice.fish_tts_model)
+        self.fish_stt_model_edit.setText(voice.fish_stt_model)
+        self.openrouter_key_edit.clear()
+        self.duplex_combo.setCurrentIndex(max(0, self.duplex_combo.findData(voice.duplex_mode)))
+        self.haru_model_edit.setText(voice.haru_model)
+        self.haru_reference_edit.setText(voice.haru_reference)
+        self.haru_device_combo.setCurrentText(voice.haru_device)
+        self.haru_codec_combo.setCurrentText(voice.haru_codec_backend)
+        self.mic_spin.setValue(voice.mic_device_index if voice.mic_device_index is not None else -1)
+        self.speaker_spin.setValue(
+            voice.speaker_device_index if voice.speaker_device_index is not None else -1
+        )
+        self.idle_spin.setValue(int(voice.duplex_idle_timeout or 0))
         self.actions_check.setChecked(cfg.allow_actions)
         self.app_check.setChecked(cfg.allow_app_control)
         self.learn_check.setChecked(cfg.learn_skills)
         self.morning_check.setChecked(cfg.morning_brief)
         self.focus_spin.setValue(int(cfg.focus_minutes or 25))
+        self.base_url_edit.setText(james_settings().llm.custom_base_url)
+        self.custom_key_edit.clear()
         cat = catalog()
         self.provider_combo.blockSignals(True)
         self.provider_combo.clear()
@@ -838,13 +931,48 @@ class PanelWindow(QWidget):
     def _provider_changed(self) -> None:
         self._fill_models()
 
+    def _runtime_changed(self) -> None:
+        runtime = LOCAL_RUNTIMES.get(self.runtime_combo.currentData() or "")
+        if not runtime:
+            return
+        self.base_url_edit.setText(runtime["base_url"])
+        idx = self.provider_combo.findData("custom")
+        if idx >= 0:
+            self.provider_combo.setCurrentIndex(idx)
+        self._toast(f"{runtime['label']} selected. Start it, then fetch models.")
+
+    def _fetch_models(self) -> None:
+        base_url = self.base_url_edit.text().strip()
+        if not base_url:
+            self._toast("Enter a base URL or choose a local runtime first.")
+            return
+        key = self.custom_key_edit.text().strip() or self.key_edit.text().strip()
+        try:
+            models = discover_models(base_url, key)
+        except Exception as exc:
+            self._toast(f"Model fetch failed: {exc}")
+            return
+        if not models:
+            self._toast("No models found. Is the server running and a model loaded?")
+            return
+        idx = self.provider_combo.findData("custom")
+        if idx >= 0:
+            self.provider_combo.setCurrentIndex(idx)
+        self.model_combo.setEditable(True)
+        self.model_combo.clear()
+        self.model_combo.addItems(models)
+        self.model_combo.setCurrentIndex(0)
+        self._toast(f"Found {len(models)} model(s).")
+
     def _open_data_folder(self) -> None:
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(pa_home()))):
             self._toast("Could not open the data folder.")
 
     def _save_settings(self) -> None:
+        current = load_settings()
+        voice_name = self.voice_edit.text().strip()
         update(
-            look=self.look_combo.currentData(),
+            look=current.look,
             size=self.size_combo.currentData(),
             user_name=self.user_edit.text().strip() or "User",
             companion_name=self.name_edit.text().strip() or "JAMES",
@@ -852,26 +980,65 @@ class PanelWindow(QWidget):
             speak_replies=self.speak_check.isChecked(),
             stt_provider=self.stt_combo.currentData(),
             tts_provider=self.tts_combo.currentData(),
-            voice_id=self.voice_edit.text().strip(),
+            voice_id=voice_name,
             allow_actions=self.actions_check.isChecked(),
             allow_app_control=self.app_check.isChecked(),
             learn_skills=self.learn_check.isChecked(),
             morning_brief=self.morning_check.isChecked(),
             focus_minutes=int(self.focus_spin.value()),
         )
+        provider = self.provider_combo.currentData()
+        api_key = self.key_edit.text().strip()
+        openrouter_key = self.openrouter_key_edit.text().strip()
+        base_url = self.base_url_edit.text().strip()
+        mic = self.mic_spin.value()
+        speaker = self.speaker_spin.value()
+        tts_provider = self.tts_combo.currentData()
+        live = james_settings().voice
+        voice_values = {
+            "stt_provider": self.stt_combo.currentData(),
+            "tts_provider": tts_provider,
+            "duplex_mode": self.duplex_combo.currentData(),
+            "fish_tts_model": self.fish_tts_model_edit.text().strip() or live.fish_tts_model,
+            "fish_stt_model": self.fish_stt_model_edit.text().strip() or live.fish_stt_model,
+            "haru_model": self.haru_model_edit.text().strip() or live.haru_model,
+            "haru_device": self.haru_device_combo.currentText().strip() or "auto",
+            "haru_codec_backend": self.haru_codec_combo.currentText().strip() or "auto",
+            "haru_reference": self.haru_reference_edit.text().strip(),
+            "duplex_idle_timeout": float(self.idle_spin.value()),
+            "mic_device_index": mic if mic >= 0 else None,
+            "speaker_device_index": speaker if speaker >= 0 else None,
+        }
+        if tts_provider == "fish":
+            voice_values["fish_voice"] = voice_name
+        else:
+            voice_values["edge_voice"] = voice_name
+        if openrouter_key:
+            voice_values["openrouter_api_key"] = openrouter_key
         error = ""
         try:
-            choose_main_model(self.provider_combo.currentData(), self.model_combo.currentText())
-            save_api_key(self.provider_combo.currentData(), self.key_edit.text())
+            save_voice_config(**voice_values)
+            if base_url:
+                save_env_values({"CUSTOM_BASE_URL": base_url})
+                james_settings().llm.custom_base_url = base_url
+            choose_main_model(provider, self.model_combo.currentText())
+            if api_key:
+                save_api_key(provider, api_key)
+            custom_key = self.custom_key_edit.text().strip()
+            if custom_key:
+                save_api_key("custom", custom_key)
             self.key_edit.clear()
+            self.openrouter_key_edit.clear()
+            self.custom_key_edit.clear()
         except Exception as exc:
             error = str(exc)
         self.companion.apply_permissions()
         self.settings_saved.emit()
         if error:
-            self._toast(f"Settings saved, but key/model failed: {error}")
+            self._toast(f"Saved, but the model settings failed: {error}")
         else:
             self._toast("Saved.")
+        self._refresh_settings()
         self._refresh_home()
 
     def _check_updates(self) -> None:
@@ -1060,6 +1227,12 @@ def _hint(text: str) -> QLabel:
     label = QLabel(text)
     label.setObjectName("subtitle")
     label.setWordWrap(True)
+    return label
+
+
+def _section(text: str) -> QLabel:
+    label = QLabel(text.upper())
+    label.setStyleSheet(f"color: {ACCENT}; font-weight: 600; padding-top: 6px;")
     return label
 
 

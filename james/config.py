@@ -206,11 +206,22 @@ class LLMSettings:
 @dataclass
 class VoiceSettings:
     enabled: bool = field(default_factory=lambda: _bool("VOICE_ENABLED", True))
-    stt_provider: str = field(default_factory=lambda: _env("STT_PROVIDER", "whisper_local").lower())
-    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "edge").lower())
+    stt_provider: str = field(default_factory=lambda: _env("STT_PROVIDER", "fish").lower())
+    tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "fish").lower())
     edge_voice: str = field(default_factory=lambda: _env("EDGE_VOICE", "en-US-AriaNeural"))
     whisper_api_key: str = field(default_factory=lambda: _env("WHISPER_API_KEY"))
     elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"))
+    openrouter_api_key: str = field(default_factory=lambda: _env("OPENROUTER_API_KEY"))
+    fish_tts_model: str = field(
+        default_factory=lambda: _env("FISH_TTS_MODEL", "fish-audio/s3-pro:free")
+    )
+    fish_stt_model: str = field(
+        default_factory=lambda: _env("FISH_STT_MODEL", "fish-audio/transcribe-2-pro:free")
+    )
+    fish_voice: str = field(default_factory=lambda: _env("FISH_VOICE"))
+    fish_response_format: str = field(
+        default_factory=lambda: _env("FISH_RESPONSE_FORMAT", "mp3").lower()
+    )
     elevenlabs_voice_id: str = field(
         default_factory=lambda: _env("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
     )
@@ -223,7 +234,7 @@ class VoiceSettings:
         )
     )
 
-    # Full-duplex voice: "off" | "auto" | "gemini_live" | "openai_realtime" | "local"
+    # Full-duplex voice: "off" | "auto" | "haru" | "gemini_live" | "openai_realtime" | "local"
     duplex_mode: str = field(default_factory=lambda: _env("DUPLEX_MODE", "off").lower())
     # "auto" prefers a native cloud session when its key exists, else the local engine.
     duplex_idle_timeout: float = field(default_factory=lambda: _float("DUPLEX_IDLE_TIMEOUT", 30.0))
@@ -243,6 +254,13 @@ class VoiceSettings:
     duplex_edge_voice: str = field(
         default_factory=lambda: _env("DUPLEX_EDGE_VOICE", "en-US-AriaNeural")
     )
+    # Haru-4B native full-duplex speech-to-speech engine (local GPU).
+    haru_model: str = field(default_factory=lambda: _env("HARU_MODEL", "higurashi-ai/Haru-4B"))
+    haru_device: str = field(default_factory=lambda: _env("HARU_DEVICE", "auto"))
+    haru_codec_backend: str = field(
+        default_factory=lambda: _env("HARU_CODEC_BACKEND", "auto").lower()
+    )
+    haru_reference: str = field(default_factory=lambda: _env("HARU_REFERENCE"))
     # Local-engine speech-to-text model (faster-whisper when installed, else openai-whisper).
     streaming_stt_model: str = field(default_factory=lambda: _env("STREAMING_STT_MODEL", "small"))
     # Voice activity detection / barge-in sensitivity (0..1 RMS levels).

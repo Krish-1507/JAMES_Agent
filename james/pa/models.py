@@ -7,13 +7,13 @@ of those pick its own. Empty means "use the main model".
 
 from __future__ import annotations
 
-import os
 import threading
-from contextlib import suppress
 
 from james.config import PROJECT_ROOT, configure_settings
+from james.env_file import write_env
 from james.llm.catalog import (
     DEFAULT_MODELS,
+    LOCAL_RUNTIMES,
     PROVIDER_KEY,
     PROVIDER_MODELS,
     PROVIDERS,
@@ -110,20 +110,77 @@ def save_api_key(provider: str, key: str) -> None:
     env_key = PROVIDER_KEY.get(provider)
     if not env_key:
         raise ValueError(f"Unknown provider {provider!r}.")
-    env_path = PROJECT_ROOT / ".env"
-    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
-    rendered = [line for line in lines if line.strip().partition("=")[0].strip() != env_key]
-    rendered.append(f"{env_key}={key}")
-    env_path.parent.mkdir(parents=True, exist_ok=True)
-    env_path.write_text("\n".join(rendered) + "\n", encoding="utf-8")
-    with suppress(OSError):
-        os.chmod(env_path, 0o600)
-    os.environ[env_key] = key
+    write_env({env_key: key}, PROJECT_ROOT / ".env")
     llm = james_settings().llm
     attr = env_key.lower()
     if hasattr(llm, attr):
         setattr(llm, attr, key)
+    if provider == "openrouter":
+        james_settings().voice.openrouter_api_key = key
     reset_providers()
+
+
+def save_env_values(values: dict[str, str]) -> None:
+    write_env({str(key): str(value) for key, value in values.items()}, PROJECT_ROOT / ".env")
+
+
+VOICE_ENV_KEYS = {
+    "stt_provider": "STT_PROVIDER",
+    "tts_provider": "TTS_PROVIDER",
+    "duplex_mode": "DUPLEX_MODE",
+    "duplex_idle_timeout": "DUPLEX_IDLE_TIMEOUT",
+    "fish_tts_model": "FISH_TTS_MODEL",
+    "fish_stt_model": "FISH_STT_MODEL",
+    "fish_voice": "FISH_VOICE",
+    "edge_voice": "EDGE_VOICE",
+    "haru_model": "HARU_MODEL",
+    "haru_device": "HARU_DEVICE",
+    "haru_codec_backend": "HARU_CODEC_BACKEND",
+    "haru_reference": "HARU_REFERENCE",
+    "mic_device_index": "MIC_DEVICE_INDEX",
+    "speaker_device_index": "SPEAKER_DEVICE_INDEX",
+    "openrouter_api_key": "OPENROUTER_API_KEY",
+}
+
+
+def save_voice_config(**values) -> None:
+    """Write voice/duplex settings to .env and update the live settings object."""
+    env = {VOICE_ENV_KEYS[key]: value for key, value in values.items() if key in VOICE_ENV_KEYS}
+    if env:
+        write_env(
+            {key: "" if value is None else str(value) for key, value in env.items()},
+            PROJECT_ROOT / ".env",
+        )
+    voice = james_settings().voice
+    for key, value in values.items():
+        if hasattr(voice, key):
+            setattr(voice, key, value)
+    if "openrouter_api_key" in values:
+        james_settings().llm.openrouter_api_key = values["openrouter_api_key"]
+
+
+def save_custom_endpoint(base_url: str) -> None:
+    base_url = str(base_url or "").strip() or "http://localhost:11434/v1"
+    write_env(
+        {"LLM_PROVIDER": "custom", "CUSTOM_BASE_URL": base_url},
+        PROJECT_ROOT / ".env",
+    )
+    llm = james_settings().llm
+    llm.provider = "custom"
+    llm.custom_base_url = base_url
+    reset_providers()
+
+
+def discover_models(base_url: str, api_key: str = "") -> list[str]:
+    """Fetch model ids from an OpenAI-compatible local server."""
+    import requests
+
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    response = requests.get(
+        f"{str(base_url or '').rstrip('/')}/models", headers=headers, timeout=6
+    )
+    response.raise_for_status()
+    return [str(item["id"]) for item in response.json().get("data", []) if item.get("id")]
 
 
 def choose_main_model(provider: str, model: str) -> None:
@@ -158,12 +215,14 @@ def catalog() -> dict:
 
 __all__ = [
     "DEFAULT_MODELS",
+    "LOCAL_RUNTIMES",
     "PROVIDERS",
     "PROVIDER_MODELS",
     "catalog",
     "chat_model",
     "choose_main_model",
     "default_model",
+    "discover_models",
     "get_provider",
     "james_settings",
     "main_model",
@@ -173,6 +232,9 @@ __all__ = [
     "reset_providers",
     "resolve",
     "save_api_key",
+    "save_custom_endpoint",
+    "save_env_values",
+    "save_voice_config",
     "skill_model",
     "summary_model",
 ]

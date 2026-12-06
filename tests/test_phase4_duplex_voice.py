@@ -728,6 +728,13 @@ def test_resolve_duplex_mode_auto_prefers_gemini(monkeypatch):
     assert resolve_duplex_mode(settings.voice) == "gemini_live"
 
 
+def test_resolve_duplex_mode_accepts_haru(monkeypatch):
+    from james.config import settings
+
+    monkeypatch.setattr(settings.voice, "duplex_mode", "haru")
+    assert resolve_duplex_mode(settings.voice) == "haru"
+
+
 def test_resolve_duplex_mode_auto_falls_to_local(monkeypatch):
     from james.config import settings
 

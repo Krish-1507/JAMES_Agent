@@ -18,8 +18,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ..config import load_settings
-from ..looks import LOOKS
-from ..models import catalog, save_api_key
+from ..models import catalog, james_settings, save_api_key
 from ..onboarding import STEPS, setup_guide
 from ..voice import STT_PROVIDERS, TTS_PROVIDERS
 from .theme import MUTED, app_font
@@ -32,7 +31,7 @@ class SetupWizard(QDialog):
         super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
         self.companion = companion
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.resize(560, 460)
+        self.resize(560, 580)
         self._answers: dict = {}
         self._build()
         self._load_current()
@@ -85,12 +84,9 @@ class SetupWizard(QDialog):
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.look_combo = QComboBox()
-        for look in LOOKS:
-            self.look_combo.addItem(f"{look.name} - {look.tagline}", look.id)
         self.user_edit = QLineEdit(load_settings().user_name)
         self.name_edit = QLineEdit(load_settings().companion_name)
-        lay.addWidget(_field("Companion look", self.look_combo))
+        lay.addWidget(_hint("JAMES is one companion orb. There is no character picker."))
         lay.addWidget(_field("Your name", self.user_edit))
         lay.addWidget(_field("What it calls itself", self.name_edit))
         lay.addStretch(1)
@@ -141,6 +137,7 @@ class SetupWizard(QDialog):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         cfg = load_settings()
+        voice = james_settings().voice
         self.voice_check = QCheckBox("Voice enabled (it can listen and speak)")
         self.voice_check.setChecked(cfg.voice_enabled)
         self.speak_check = QCheckBox("Speak replies out loud")
@@ -154,16 +151,24 @@ class SetupWizard(QDialog):
             self.tts_combo.addItem(label, value)
         self.tts_combo.setCurrentIndex(max(0, self.tts_combo.findData(cfg.tts_provider)))
         self.voice_edit = QLineEdit(cfg.voice_id)
-        self.voice_edit.setPlaceholderText("Edge voice, e.g. en-US-AriaNeural")
+        self.voice_edit.setPlaceholderText("Fish voice id or Edge voice; blank uses the default")
+        self.fish_tts_model_edit = QLineEdit(voice.fish_tts_model)
+        self.fish_stt_model_edit = QLineEdit(voice.fish_stt_model)
+        self.openrouter_key_edit = QLineEdit()
+        self.openrouter_key_edit.setEchoMode(QLineEdit.Password)
+        self.openrouter_key_edit.setPlaceholderText("OpenRouter key for Fish Audio (optional now)")
         lay.addWidget(self.voice_check)
         lay.addWidget(self.speak_check)
         lay.addWidget(_field("Listen with", self.stt_combo))
         lay.addWidget(_field("Speak with", self.tts_combo))
-        lay.addWidget(_field("Edge voice", self.voice_edit))
+        lay.addWidget(_field("Voice", self.voice_edit))
+        lay.addWidget(_field("Fish TTS model", self.fish_tts_model_edit))
+        lay.addWidget(_field("Fish STT model", self.fish_stt_model_edit))
+        lay.addWidget(_field("OpenRouter key", self.openrouter_key_edit))
         lay.addWidget(
             _hint(
-                "You can still type everything. Cloud voice providers use the keys in JAMES's .env; "
-                "Edge and system voices need no key."
+                "Fish Audio is the default and uses an OpenRouter key. Whisper/local, Edge "
+                "and system voices need no key and can be selected if you prefer."
             )
         )
         lay.addStretch(1)
@@ -215,7 +220,6 @@ class SetupWizard(QDialog):
     def _collect(self) -> None:
         self._answers.update(
             {
-                "look": self.look_combo.currentData(),
                 "user_name": self.user_edit.text().strip(),
                 "companion_name": self.name_edit.text().strip(),
                 "provider": self.provider_combo.currentData(),
@@ -225,6 +229,9 @@ class SetupWizard(QDialog):
                 "stt_provider": self.stt_combo.currentData(),
                 "tts_provider": self.tts_combo.currentData(),
                 "voice_id": self.voice_edit.text().strip(),
+                "fish_tts_model": self.fish_tts_model_edit.text().strip(),
+                "fish_stt_model": self.fish_stt_model_edit.text().strip(),
+                "openrouter_api_key": self.openrouter_key_edit.text().strip(),
                 "allow_actions": self.actions_check.isChecked(),
                 "allow_app_control": self.app_check.isChecked(),
             }
@@ -232,10 +239,9 @@ class SetupWizard(QDialog):
 
     def _render_ready(self) -> None:
         a = self._answers
-        look = next((x for x in LOOKS if x.id == a.get("look")), LOOKS[0])
         actions = "on" if a.get("allow_actions") else "off"
         self.ready_label.setText(
-            f"Look: {look.name}\n"
+            "Companion: JAMES orb\n"
             f"Names: {a.get('companion_name')} for {a.get('user_name')}\n"
             f"Model: {a.get('provider')} / {a.get('model')}\n"
             f"Voice: {'on' if a.get('voice_enabled') else 'off'} "

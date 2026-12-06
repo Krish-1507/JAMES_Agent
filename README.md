@@ -15,9 +15,9 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
 - A desktop companion: an always-on-top character that follows the cursor,
   speaks, listens, and opens a control panel for chat, reminders, abilities
   and settings.
-- Eight looks, including the default glowing orb (JARVIS), plus Pixel, GlayOS,
-  Ultren, Anime Girl, Sarah, Adrian and Rita X — with small/default sizes,
-  notch mode, game mode, and pinning.
+- One JAMES orb: a glassy, animated sphere with small/default sizes, notch
+  mode, game mode, and pinning. Old character ids from previous builds resolve
+  to the JAMES orb automatically.
 - Text and voice interaction, with configurable STT/TTS providers, push-to-talk,
   wake word, and live conversation.
 - Model selection in the Settings panel — pick provider and model from the
@@ -35,7 +35,7 @@ The project’s goal is simple: make a desktop agent that is useful, inspectable
   `porcupine` (low-power Picovoice), or `none`.
 - **Full-duplex voice** (`DUPLEX_MODE`): simultaneous speak-and-listen with
   interruption (barge-in), wake-gated always-on sessions, and native
-  speech-to-speech with Gemini Live or OpenAI Realtime — or a fully local
+  speech-to-speech with local Haru-4B, Gemini Live, or OpenAI Realtime — or a fully local
   pipeline (VAD + faster-whisper + edge-tts streaming). Typed text stays
   first-class: you can interrupt or steer the conversation with the keyboard
   from the companion panel.
@@ -112,9 +112,10 @@ curl -fsSL https://raw.githubusercontent.com/Krish-1507/JAMES_Agent/main/install
 ```
 
 The installer puts JAMES in `~/james`, adds the `james` command, creates a
-shortcut, and opens the setup window once. In setup, pick a look (the default is
-the glowing orb), choose your provider and model, paste your API key, and
-finish. The key is saved to `.env`; it is never written to PA's settings.
+shortcut, and opens the setup window once. In setup, choose your provider and
+model, add a Fish Audio/OpenRouter key if you want the default voice, then
+finish. Keys are saved to `.env` (chmod 600); they are never written to PA's
+settings.
 
 Then launch it any time:
 
@@ -145,7 +146,7 @@ pip install -e ".[ui,mcp,voice]"
 james
 ```
 
-Setup runs on first launch and configures the look, model, voice providers and
+Setup runs on first launch and configures the model, voice providers and
 safety switches. It does not reopen once finished; change anything later from
 Settings. `james --setup` re-opens the setup window at any time. `james --check` prints
 the active provider and whether a key is configured, and `james doctor` runs
@@ -153,8 +154,8 @@ environment checks.
 
 ### Using PA
 
-PA is the desktop companion. The character (the orb by default) sits above
-other windows and follows the cursor; click it to open the panel. Ask by voice
+PA is the desktop companion. The JAMES orb sits above other windows and follows
+the cursor; click it to open the panel. Ask by voice
 (push-to-talk or wake word) or type in the chat tab. The panel also manages
 reminders, scheduled background jobs, agents, skills, connections, memory,
 focus sessions and settings. Right-click the tray icon for quick actions; drag
@@ -188,24 +189,28 @@ python -m pytest -q
 
 ## Voice (speech-to-speech)
 
-The default pipeline is a full speech loop: microphone → STT → LLM → TTS →
-speaker, with wake-word control. Out of the box it uses natural, neural
-Microsoft Edge voices (no API key):
+The default pipeline is a full speech loop: microphone -> STT -> LLM -> TTS ->
+speaker, with wake-word control. Out of the box it uses Fish Audio through
+OpenRouter for both listening and speaking:
 
 ```dotenv
 VOICE_ENABLED=true
-STT_PROVIDER=whisper_local
-TTS_PROVIDER=edge
-EDGE_VOICE=en-US-AriaNeural
+OPENROUTER_API_KEY=sk-or-...
+STT_PROVIDER=fish
+TTS_PROVIDER=fish
+FISH_STT_MODEL=fish-audio/transcribe-2-pro:free
+FISH_TTS_MODEL=fish-audio/s3-pro:free
+FISH_VOICE=
 ```
 
-- **TTS**: `edge` (recommended — free, human-like, included by the installers),
-  `pyttsx3` (offline system voices), or premium `openai` / `elevenlabs`
-  (most human, need their API key). Missing `edge-tts` falls back to
-  `pyttsx3`, then text output — JAMES never fails to start.
-- **STT**: `whisper_local` (offline, recommended), `whisper_api`, or `google`.
-- Toggle voice in **Settings → Voice**; push-to-talk and wake-word listening
-  work from the companion.
+- **TTS**: `fish` (default, natural), `edge` (free, human-like, no key),
+  `pyttsx3` (offline system voices), or premium `openai` / `elevenlabs`.
+- **STT**: `fish` (default), `whisper_local` (offline), `whisper_api`, `google`.
+- Fish needs an OpenRouter key; without one JAMES falls back to typed input /
+  Edge / Pyttsx3 so it still starts and works.
+- Toggle voice in **Settings -> Voice**; all voice/model/duplex settings are
+  written to `.env` from the panel. Fish transcription can take several
+  seconds, so local Whisper remains a good low-latency fallback.
 
 ```bash
 pip install -e ".[voice]"   # installs whisper + edge-tts + pyttsx3 + pyaudio
@@ -219,17 +224,24 @@ you are still talking. Set `DUPLEX_MODE` to one of:
 
 | Mode | Engine | Requires |
 |---|---|---|
-| `off` | Turn-based loop (default) | — |
-| `auto` | Best available engine | Any LLM key |
-| `gemini_live` | Gemini Live API — true speech-to-speech, server VAD, native function calling | `GEMINI_API_KEY` |
-| `openai_realtime` | OpenAI Realtime API — speech-to-speech over WebSocket, server barge-in | `OPENAI_API_KEY` |
-| `local` | Fully local: VAD segmentation + faster-whisper (falls back to openai-whisper) + edge-tts streaming over ffmpeg, with mic-level barge-in | `ffmpeg` on PATH |
+| `off` | Turn-based loop (default) | none |
+| `auto` | Best available engine | Any configured engine |
+| `haru` | Haru-4B local speech-to-speech, continuous and full-duplex | `pip install haru-speech`, ~12 GB NVIDIA GPU |
+| `gemini_live` | Gemini Live API: speech-to-speech, server VAD, function calling | `GEMINI_API_KEY` |
+| `openai_realtime` | OpenAI Realtime API: speech-to-speech over WebSocket, barge-in | `OPENAI_API_KEY` |
+| `local` | VAD + faster-whisper + edge-tts streaming, mic-level barge-in | `ffmpeg` on PATH |
 
-`auto` picks the first available of `gemini_live` → `openai_realtime` → `local`.
+`auto` picks the first available of `gemini_live` -> `openai_realtime` -> `haru`
+-> `local`. Haru is a research dialogue model, not a tool agent: it does not use
+the JAMES tool registry, so use `local` or a cloud engine when you need tools.
 
 ```dotenv
 DUPLEX_MODE=auto
 WAKE_ENGINE=always            # always | none | porcupine
+HARU_MODEL=higurashi-ai/Haru-4B
+HARU_DEVICE=auto
+HARU_CODEC_BACKEND=auto
+HARU_REFERENCE=                # optional 3-180 s voice clip
 DUPLEX_IDLE_TIMEOUT=30        # seconds of quiet before the session closes
 VAD_THRESHOLD=0.02            # speech sensitivity (0..1 RMS)
 BARGE_IN_THRESHOLD=0.03       # how loudly you must speak to interrupt
@@ -241,9 +253,9 @@ OPENAI_REALTIME_VOICE=alloy
 OPENAI_REALTIME_MODEL=gpt-4o-realtime-preview
 ```
 
-Duplex sessions are **wake-gated**: the controller sits idle until the wake
-word, opens a session on wake, and returns to idle after the idle timeout or a
-spoken exit — so the mic is not continuously transcribed. The companion shows
+Duplex sessions are **wake-gated** except Haru, which runs continuously:
+the controller sits idle until the wake word, opens a session on wake, and
+returns to idle after the idle timeout or a spoken exit — so the mic is not continuously transcribed. The companion shows
 the live state (idle / listening / transcribing / thinking / speaking),
 a mic level meter, and controls for mute, interrupt, and voice-only mode;
 typed text routes into the live session at any moment.
@@ -253,10 +265,11 @@ ships it) and falls back to openai-whisper. The local engine's function
 calling goes through the normal gated, audited `ToolRegistry`; cloud sessions
 use their native tool-calling protocol with the same registry as the executor.
 
-> Duplex mode needs `VOICE_ENABLED=true` and a wake engine other than `none`
-> to be always-available; with `WAKE_ENGINE=none` the session activates
-> immediately. Voice interactions run the full agent loop, so dangerous
-> actions still require confirmation exactly as they do for typed messages.
+> Duplex mode needs `VOICE_ENABLED=true`. Non-Haru sessions need a wake engine
+> other than `none` to stay always-available; with `WAKE_ENGINE=none` they
+> activate immediately. Haru always runs continuously and skips the wake gate.
+> Local/cloud voice interactions run the full agent loop, so dangerous actions
+> still require confirmation exactly as they do for typed messages.
 
 ## Safety model
 
@@ -401,13 +414,13 @@ Core modules:
 - `james/core/guard.py` — offline egress guard.
 - `james/pa/` — the companion: settings, memory, jobs, skills, safety,
   background agents, cards, pointing, charts, focus and self-improvement.
-- `james/pa/ui/` — the PyQt5 desktop UI: pet character, control panel,
+- `james/pa/ui/` — the PyQt5 desktop UI: JAMES orb, control panel,
   draw overlay, cards, list window, ask bar, tray, setup wizard, and app wiring.
 - `james/ui/__init__.py` — `run_ui` entry point that launches the companion.
 - `james/ui/server.py` — the FastAPI sidecar (kept for tests and future
   integrations): JSON API, SSE events, and static assets.
 - `james/voice/duplex.py` — full-duplex voice: VAD, wake gate, and the
-  `DuplexController` state machine behind the Gemini Live / OpenAI Realtime /
+  `DuplexController` state machine behind the Haru-4B / Gemini Live / OpenAI Realtime /
   local streaming engines (see the full-duplex voice section above).
 - `james/llm/catalog.py` — the shared provider/model catalog used by the companion Settings panel and setup.
 - `james/sdk/` — the plugin authoring SDK (manifest, validation, scaffolding).

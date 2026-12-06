@@ -144,6 +144,49 @@ class OpenAITTS(TTSProvider):
             raise
 
 
+class FishAudioTTS(TTSProvider):
+    """Fish Audio speech through OpenRouter's text-to-speech endpoint."""
+
+    URL = "https://openrouter.ai/api/v1/audio/speech"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "fish-audio/s3-pro:free",
+        voice: str = "",
+        response_format: str = "mp3",
+    ):
+        self.api_key = api_key
+        self.model = model
+        self.voice = voice
+        self.response_format = response_format
+
+    def speak(self, text: str) -> None:
+        import requests
+
+        payload = {
+            "model": self.model,
+            "input": text,
+            "response_format": self.response_format,
+        }
+        if self.voice:
+            payload["voice"] = self.voice
+        response = requests.post(
+            self.URL,
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+        path = _new_audio_path()
+        try:
+            Path(path).write_bytes(response.content)
+            _play_and_cleanup(path)
+        except Exception:
+            _schedule_audio_cleanup(path)
+            raise
+
+
 class ElevenLabsTTS(TTSProvider):
     def __init__(self, api_key: str, voice_id: str):
         self.api_key = api_key
@@ -177,6 +220,15 @@ def build_tts(cfg: VoiceSettings) -> TTSProvider:
     if cfg.tts_provider == "none" or not cfg.enabled:
         return NoneTTS()
     try:
+        if cfg.tts_provider == "fish":
+            if not cfg.openrouter_api_key:
+                return NoneTTS()
+            return FishAudioTTS(
+                cfg.openrouter_api_key,
+                cfg.fish_tts_model,
+                cfg.fish_voice,
+                cfg.fish_response_format,
+            )
         if cfg.tts_provider == "edge":
             return EdgeTTS(cfg.edge_voice)
         if cfg.tts_provider == "openai":

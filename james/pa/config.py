@@ -48,11 +48,11 @@ def settings_file() -> Path:
 
 @dataclass
 class PASettings:
-    # identity / look
-    look: str = "jarvis"
+    # identity / look (kept for old settings; there is only one orb now)
+    look: str = "james"
     size: str = "default"  # default | small | cursor
     user_name: str = "User"
-    companion_name: str = "JARVIS"
+    companion_name: str = "JAMES"
 
     # window behaviour
     notch_mode: bool = False
@@ -63,9 +63,9 @@ class PASettings:
 
     # voice
     voice_enabled: bool = True
-    voice_id: str = "en-US-AriaNeural"
-    tts_provider: str = "edge"
-    stt_provider: str = "whisper_local"
+    voice_id: str = ""
+    tts_provider: str = "fish"
+    stt_provider: str = "fish"
     wake_word: str = "hey pa"
     live_conversation: bool = True
     speak_replies: bool = True

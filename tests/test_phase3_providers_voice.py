@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from james.config import LLMSettings, settings
+from james.config import LLMSettings, VoiceSettings, settings
 from james.llm.factory import _BASE_URLS, _OPENAI_COMPATIBLE, build_provider
 from james.llm.providers import AnthropicProvider, GeminiProvider, OpenAICompatibleProvider
 
@@ -92,8 +92,12 @@ class TestProviderPresets:
 
 
 class TestVoiceDefaults:
-    def test_tts_default_is_edge(self) -> None:
-        assert settings.voice.tts_provider == "edge"
+    def test_fish_is_the_voice_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("STT_PROVIDER", raising=False)
+        monkeypatch.delenv("TTS_PROVIDER", raising=False)
+        voice = VoiceSettings()
+        assert voice.stt_provider == "fish"
+        assert voice.tts_provider == "fish"
 
     def test_build_tts_edge_preferred_when_dep_missing(
         self, monkeypatch: pytest.MonkeyPatch

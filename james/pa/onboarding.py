@@ -1,9 +1,9 @@
 """First-run setup.
 
-Five short steps: meet the companion, connect a model, turn the voice on (or
+Five short steps: meet the JAMES orb, connect a model, turn the voice on (or
 skip), choose how much it may do, then you're ready. Progress is kept in
 ``Data/setup.json`` so it survives restarts; a step can also be inferred as
-done from settings (a look chosen, a working provider).
+done from settings (a working provider, a completed step).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ STEPS = [
     {
         "id": "meet",
         "title": "Meet your companion",
-        "body": "Pick a look and tell it what to call you. You can change both later.",
+        "body": "Tell JAMES what to call you. You can change it later.",
     },
     {
         "id": "connect",
@@ -123,6 +123,22 @@ class SetupGuide:
             changes["allow_app_control"] = bool(answers["allow_app_control"])
         if changes:
             update(**changes)
+        voice_values = {}
+        for key in ("stt_provider", "tts_provider", "fish_tts_model", "fish_stt_model"):
+            if answers.get(key):
+                voice_values[key] = str(answers[key]).strip()
+        voice = str(answers.get("voice_id") or "").strip()
+        if voice:
+            if answers.get("tts_provider") == "fish":
+                voice_values["fish_voice"] = voice
+            else:
+                voice_values["edge_voice"] = voice
+        if answers.get("openrouter_api_key"):
+            voice_values["openrouter_api_key"] = str(answers["openrouter_api_key"]).strip()
+        if voice_values:
+            from .models import save_voice_config
+
+            save_voice_config(**voice_values)
         if answers.get("provider") and answers.get("model"):
             from .models import choose_main_model
 
